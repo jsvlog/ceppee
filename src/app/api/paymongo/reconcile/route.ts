@@ -4,6 +4,7 @@ import { getAdminClient } from "@/lib/supabase/admin";
 import { PAYMONGO_API } from "@/lib/paymongo";
 import { activeProvider, invoiceStatus } from "@/lib/xendit";
 import { requestStatus } from "@/lib/hitpay";
+import { mayaStatus } from "@/lib/maya";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -55,6 +56,31 @@ async function run(req: NextRequest) {
 
   for (const row of pending ?? []) {
     try {
+      // Maya Checkout only retries a webhook 4 times inside ~45 minutes, so a
+      // missed event is a real possibility. Ask Maya directly instead.
+      if (row.provider === "maya") {
+        const state = await mayaStatus(row.checkout_id);
+        if (state === "paid") {
+          const { error: actError } = await admin.rpc("activate_payment", {
+            p_payment_id: row.id,
+            p_provider_ref: row.checkout_id,
+            p_method: null,
+            p_raw: { source: "reconcile", provider: "maya" },
+          });
+          results.push({ id: row.id, outcome: actError ? `activate failed: ${actError.message}` : "activated" });
+        } else if (state === "expired") {
+          await admin
+            .from("payments")
+            .update({ status: "cancelled", failure_note: "maya checkout expired" })
+            .eq("id", row.id)
+            .eq("status", "pending");
+          results.push({ id: row.id, outcome: "expired" });
+        } else {
+          results.push({ id: row.id, outcome: state });
+        }
+        continue;
+      }
+
       // Xendit orders are checked through its invoice API, PayMongo ones through
       // the checkout session. Both end in the same activate_payment() call.
       if (row.provider === "hitpay") {

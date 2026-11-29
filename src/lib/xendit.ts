@@ -15,8 +15,14 @@ import { PLANS, type PlanId, type PlanTrack } from "./paymongo";
 export const XENDIT_API = () =>
   process.env.XENDIT_API_BASE?.replace(/\/$/, "") || "https://api.xendit.co";
 
-/** "xendit" when its key is set — it wins because it can actually be opened today. */
-export function activeProvider(): "hitpay" | "xendit" | "paymongo" | null {
+/**
+ * Which gateway takes the money. First match wins.
+ *
+ * Maya is first on purpose: setting both Maya keys in Vercel IS the switch-over,
+ * and deleting them puts HitPay straight back. Nothing else has to change.
+ */
+export function activeProvider(): "maya" | "hitpay" | "xendit" | "paymongo" | null {
+  if (process.env.MAYA_PUBLIC_KEY && process.env.MAYA_SECRET_KEY) return "maya";
   if (process.env.HITPAY_API_KEY) return "hitpay";
   if (process.env.XENDIT_SECRET_KEY) return "xendit";
   if (process.env.PAYMONGO_SECRET_KEY) return "paymongo";

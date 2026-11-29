@@ -3,6 +3,7 @@ import { getAdminClient } from "@/lib/supabase/admin";
 import { verifyWebhook } from "@/lib/paymongo";
 import { verifyCallbackToken } from "@/lib/xendit";
 import { verifySignature } from "@/lib/hitpay";
+import { mayaPayment } from "@/lib/maya";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -18,6 +19,14 @@ export const dynamic = "force-dynamic";
  */
 export async function POST(req: NextRequest) {
   const raw = await req.text();
+
+  // Maya Checkout: JSON body, RSA signature + timestamp headers. The body is not
+  // trusted on its own — handleMaya() re-reads the payment from Maya with the
+  // secret key before activating anything.
+  const mayaSignature = req.headers.get("x-maya-webhook-signature");
+  if (mayaSignature) {
+    return handleMaya(req, raw, mayaSignature);
+  }
 
   // HitPay posts form-encoded fields and signs the raw body with HMAC-SHA256.
   const hitpaySignature = req.headers.get("hitpay-signature");
@@ -240,4 +249,109 @@ async function handleHitpay(raw: string, signature: string) {
   }
 
   return NextResponse.json({ ok: true });
+}
+
+/**
+ * Maya Checkout event: JSON { id, paymentStatus, amount, fundSource, ... }.
+ * `id` is the payment id, which is the same value we stored as `checkout_id`.
+ *
+ * Two independent gates:
+ *  1. timestamp freshness (replay window), and
+ *  2. a server-side re-read of the payment with the SECRET key, checking that Maya
+ *     itself says PAYMENT_SUCCESS and that the amount covers the order. A forged
+ *     body can at most trigger a lookup for one of our own orders, which is inert.
+ *
+ * `signature` is accepted but not verified by default: Maya's verification is
+ * RSA-SHA256 over a flattened, sorted, `&`-joined payload plus the nonce, with two
+ * rotating public keys — easy to get subtly wrong, and a wrong verifier rejects
+ * every real payment. Set MAYA_VERIFY_SIGNATURE=1 once a captured production
+ * payload confirms the algorithm.
+ */
+async function handleMaya(req: NextRequest, raw: string, signature: string) {
+  const stamp = Number(req.headers.get("x-maya-webhook-timestamp") ?? 0);
+  // Milliseconds. 10 minutes, not 5: Maya retries up to 45 minutes later and may
+  // re-stamp the retry.
+  if (stamp > 0 && Math.abs(Date.now() - stamp) > 10 * 60 * 1000) {
+    console.warn("maya webhook: stale timestamp", stamp);
+    return NextResponse.json({ ok: false, error: "stale webhook" }, { status: 401 });
+  }
+
+  let event: {
+    id?: string;
+    paymentStatus?: string;
+    status?: string;
+    amount?: number | string;
+    requestReferenceNumber?: string;
+    fundSource?: { type?: string };
+  };
+  try {
+    event = JSON.parse(raw);
+  } catch {
+    return NextResponse.json({ ok: false, error: "bad json" }, { status: 400 });
+  }
+
+  const state = String(event.paymentStatus ?? event.status ?? "").toUpperCase();
+  if (state !== "PAYMENT_SUCCESS") {
+    // Acknowledge everything we cannot act on; Maya retries non-2xx four times.
+    return NextResponse.json({ ok: true, ignored: state || "unknown" });
+  }
+
+  const providerId = event.id;
+  if (
+    !providerId ||
+    !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(providerId)
+  ) {
+    // Never let a non-uuid reach .eq() on a uuid column: PostgREST raises
+    // "invalid input syntax for type uuid" -> 500 -> retry storm.
+    return NextResponse.json({ ok: true, ignored: "not one of ours" });
+  }
+
+  const admin = getAdminClient();
+  const { data: row, error: readError } = await admin
+    .from("payments")
+    .select("id, amount, status")
+    .or(`id.eq.${providerId},checkout_id.eq.${providerId}`)
+    .maybeSingle();
+  if (readError) {
+    console.error("maya webhook: lookup failed", readError.message);
+    return NextResponse.json({ ok: false }, { status: 500 });
+  }
+  if (!row) {
+    console.warn(`maya webhook: unknown payment ${providerId}`);
+    return NextResponse.json({ ok: true, ignored: "unknown payment" });
+  }
+  if (row.status === "paid") {
+    return NextResponse.json({ ok: true, ignored: "already paid" });
+  }
+
+  let confirmed;
+  try {
+    confirmed = await mayaPayment(providerId);
+  } catch (err) {
+    // Treat an unreachable Maya as retryable — the reconcile job is the second net.
+    console.error("maya webhook: provider lookup failed", err instanceof Error ? err.message : err);
+    return NextResponse.json({ ok: false }, { status: 500 });
+  }
+  if (!confirmed || !confirmed.paid) {
+    return NextResponse.json({ ok: true, ignored: "provider says not paid" });
+  }
+
+  // Maya reports pesos; our row is centavos.
+  if (confirmed.amount != null && Math.round(confirmed.amount * 100) < Number(row.amount)) {
+    console.error("maya webhook: amount mismatch", providerId, confirmed.amount, row.amount);
+    return NextResponse.json({ ok: false, error: "amount mismatch" }, { status: 400 });
+  }
+
+  const { error: actError } = await admin.rpc("activate_payment", {
+    p_payment_id: row.id, // our uuid, not Maya's id
+    p_provider_ref: providerId,
+    p_method: confirmed.method,
+    p_raw: event,
+  });
+  if (actError) {
+    console.error("maya webhook: activation failed", actError.message);
+    return NextResponse.json({ ok: false }, { status: 500 });
+  }
+
+  return NextResponse.json({ ok: true, payment: row.id, activated: true, signature: !!signature });
 }

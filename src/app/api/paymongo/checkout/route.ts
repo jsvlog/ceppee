@@ -5,6 +5,7 @@ import { getAdminClient } from "@/lib/supabase/admin";
 import { PLANS, createCheckoutSession, isPlanId, isTrack } from "@/lib/paymongo";
 import { activeProvider, createInvoice } from "@/lib/xendit";
 import { createPaymentRequest } from "@/lib/hitpay";
+import { createMayaCheckout } from "@/lib/maya";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -137,7 +138,7 @@ export async function POST(req: NextRequest) {
     amount: plan.amount,
     currency: "PHP",
     status: "pending",
-    provider: "paymongo",
+    provider,
     reference_number: paymentId,
   });
   if (insertError) {
@@ -167,7 +168,18 @@ export async function POST(req: NextRequest) {
 
   try {
     const session =
-      provider === "hitpay"
+      provider === "maya"
+        ? await createMayaCheckout({
+            paymentId,
+            plan: planId,
+            track,
+            email: user.email,
+            origin,
+            examDateLabel,
+            subject,
+            major,
+          })
+        : provider === "hitpay"
         ? await createPaymentRequest({
             paymentId,
             plan: planId,
@@ -215,7 +227,7 @@ export async function POST(req: NextRequest) {
       .update({ status: "failed", failure_note: message.slice(0, 500) })
       .eq("id", paymentId);
     // An unverified store is not an error the student can act on.
-    if (/not yet verified/i.test(message)) {
+    if (/not yet verified|not yet activated|merchant.*not.*(active|enabled)/i.test(message)) {
       return NextResponse.json({ error: "PAUSED" }, { status: 503 });
     }
 
