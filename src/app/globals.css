@@ -208,6 +208,23 @@ body {
   border-color: var(--green-600);
   box-shadow: 0 0 0 3px rgba(22, 163, 74, 0.18);
 }
+/* Room for the show/hide eye button inside the field. Written as a compound
+   selector on purpose: `padding-right` utilities live in Tailwind's utilities
+   layer, which loses to the unlayered `.input-warm` padding above. */
+.input-warm.has-suffix {
+  padding-right: 44px;
+}
+/* Error state for a field that is bound to a form-level message (e.g. the
+   confirm-password mismatch). A `border-red-*` utility alone would lose to the
+   `.input-warm` border for the same layering reason. */
+.input-warm.is-invalid {
+  border-color: #f87171;
+  background: #fffafa;
+}
+.input-warm.is-invalid:focus {
+  border-color: #dc2626;
+  box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.15);
+}
 
 /* ===== Badges (status colors preserved) ===== */
 .badge {

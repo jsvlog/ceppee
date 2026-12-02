@@ -5,6 +5,10 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import LogoMark from "@/components/LogoMark";
+import PasswordInput from "@/components/PasswordInput";
+import GoogleAuthButton from "@/components/GoogleAuthButton";
+
+const MIN_PASSWORD = 6;
 
 function LoginInner() {
   const router = useRouter();
@@ -12,6 +16,7 @@ function LoginInner() {
   const [mode, setMode] = useState<"login" | "signup">("login");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
   const [fullName, setFullName] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
@@ -21,14 +26,44 @@ function LoginInner() {
     if (searchParams.get("mode") === "signup") setMode("signup");
   }, [searchParams]);
 
+  // /auth/callback bounces failures back here as ?error=… so the form can explain
+  // what went wrong instead of just reloading.
+  useEffect(() => {
+    const incoming = searchParams.get("error");
+    if (!incoming) return;
+    setError(
+      incoming === "auth-failed"
+        ? "We couldn't finish that. Please try again."
+        : incoming.replace(/\+/g, " ")
+    );
+  }, [searchParams]);
+
   const nextUrl = searchParams.get("next") || "/dashboard";
+
+  const passwordMismatch =
+    mode === "signup" && confirmPassword.length > 0 && confirmPassword !== password;
+  const canSubmit =
+    !loading &&
+    (mode === "login" || (password.length >= MIN_PASSWORD && password === confirmPassword));
+
+  const switchMode = (next: "login" | "signup") => {
+    setMode(next);
+    setError(null);
+    setMessage(null);
+    setConfirmPassword("");
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
     setMessage(null);
-    setLoading(true);
 
+    if (mode === "signup" && password !== confirmPassword) {
+      setError("Those passwords don't match yet - type the same password in both boxes.");
+      return;
+    }
+
+    setLoading(true);
     const supabase = createClient();
 
     try {
@@ -38,13 +73,13 @@ function LoginInner() {
           password,
           options: {
             data: { full_name: fullName },
-            emailRedirectTo: `${window.location.origin}/auth/callback`,
+            emailRedirectTo: `${window.location.origin}/auth/callback?next=${encodeURIComponent(nextUrl)}`,
           },
         });
         if (signUpError) {
           setError(signUpError.message);
         } else if (data.session) {
-          // Email confirmation disabled — auto signed in
+          // Email confirmation disabled - auto signed in
           router.push(nextUrl);
           router.refresh();
         } else {
@@ -81,7 +116,7 @@ function LoginInner() {
         <div className="card p-8">
           <div className="mb-6 grid grid-cols-2 gap-1 rounded-xl bg-[#dcfce7] p-1">
             <button
-              onClick={() => { setMode("login"); setError(null); setMessage(null); }}
+              onClick={() => switchMode("login")}
               className={`rounded-lg py-2 text-sm font-semibold transition ${
                 mode === "login" ? "bg-white text-[#16331f] shadow" : "text-[#5c7863]"
               }`}
@@ -89,7 +124,7 @@ function LoginInner() {
               Log in
             </button>
             <button
-              onClick={() => { setMode("signup"); setError(null); setMessage(null); }}
+              onClick={() => switchMode("signup")}
               className={`rounded-lg py-2 text-sm font-semibold transition ${
                 mode === "signup" ? "bg-white text-[#16331f] shadow" : "text-[#5c7863]"
               }`}
@@ -104,7 +139,7 @@ function LoginInner() {
           <p className="mb-6 text-sm text-[#5c7863]">
             {mode === "login"
               ? "Log in to continue your review."
-              : "It's a free account — you only pay once you subscribe."}
+              : "It's a free account - you only pay once you subscribe."}
           </p>
 
           {error && (
@@ -118,6 +153,16 @@ function LoginInner() {
             </div>
           )}
 
+          <GoogleAuthButton next={nextUrl} onError={setError} disabled={loading} />
+
+          <div className="my-6 flex items-center gap-3">
+            <span className="h-px flex-1 bg-[#d9e6d3]" />
+            <span className="text-xs font-semibold uppercase tracking-wide text-[#94a896]">
+              or use your email
+            </span>
+            <span className="h-px flex-1 bg-[#d9e6d3]" />
+          </div>
+
           <form onSubmit={handleSubmit} className="space-y-4">
             {mode === "signup" && (
               <div>
@@ -129,6 +174,7 @@ function LoginInner() {
                   onChange={(e) => setFullName(e.target.value)}
                   className="input-warm"
                   placeholder="Juan Dela Cruz"
+                  autoComplete="name"
                 />
               </div>
             )}
@@ -141,21 +187,34 @@ function LoginInner() {
                 onChange={(e) => setEmail(e.target.value)}
                 className="input-warm"
                 placeholder="you@email.com"
+                autoComplete="email"
               />
             </div>
-            <div>
-              <label className="mb-1.5 block text-sm font-semibold text-[#3d5c44]">Password</label>
-              <input
-                type="password"
-                required
-                minLength={6}
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                className="input-warm"
-                placeholder="••••••••"
+
+            <PasswordInput
+              id="password"
+              label="Password"
+              value={password}
+              onChange={setPassword}
+              autoComplete={mode === "login" ? "current-password" : "new-password"}
+              minLength={MIN_PASSWORD}
+              hint={mode === "signup" ? `At least ${MIN_PASSWORD} characters.` : null}
+            />
+
+            {mode === "signup" && (
+              <PasswordInput
+                id="confirm-password"
+                label="Confirm password"
+                value={confirmPassword}
+                onChange={setConfirmPassword}
+                autoComplete="new-password"
+                minLength={MIN_PASSWORD}
+                hint="Type the same password again."
+                error={passwordMismatch ? "Passwords don't match yet." : null}
               />
-            </div>
-            <button type="submit" disabled={loading} className="btn-primary w-full py-3 text-sm">
+            )}
+
+            <button type="submit" disabled={!canSubmit} className="btn-primary w-full py-3 text-sm">
               {loading ? "Just a moment..." : mode === "login" ? "Log in" : "Create account"}
             </button>
           </form>
