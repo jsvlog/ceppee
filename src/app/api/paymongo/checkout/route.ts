@@ -2,7 +2,8 @@ import crypto from "crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { getAdminClient } from "@/lib/supabase/admin";
-import { PLANS, createCheckoutSession, isPlanId, isTrack } from "@/lib/paymongo";
+import { createCheckoutSession } from "@/lib/paymongo";
+import { resolveOrder } from "@/lib/order";
 import { activeProvider, createInvoice } from "@/lib/xendit";
 import { createPaymentRequest } from "@/lib/hitpay";
 import { createMayaCheckout } from "@/lib/maya";
@@ -39,90 +40,16 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "Please sign in first." }, { status: 401 });
   }
 
-  const body = (await req.json().catch(() => ({}))) as {
-    track?: string;
-    plan?: string;
-    subject?: string;
-    major?: string;
-    level?: string;
-  };
-  const track = String(body.track ?? "").toUpperCase();
-  const planId = String(body.plan ?? "");
-
-  if (!isTrack(track)) {
-    return NextResponse.json({ error: "Unknown track." }, { status: 400 });
-  }
-  if (!isPlanId(planId)) {
-    return NextResponse.json({ error: "Unknown plan." }, { status: 400 });
-  }
-
-  const plan = PLANS[planId];
-  if (!plan.tracks.includes(track)) {
-    return NextResponse.json({ error: `${plan.label} is not sold for ${track}.` }, { status: 400 });
-  }
-
+  const body = (await req.json().catch(() => ({}))) as Record<string, unknown>;
   const admin = getAdminClient();
 
-  // LET has two divisions, and the monthly pass buys one of them — the same
-  // scope the complete package gives, just for 30 days. CSE has no divisions.
-  let scope: "track" | "level" | "subject" = plan.scope;
-  let level: "elementary" | "secondary" | null = plan.level ?? null;
-  if (plan.leveled && track === "LET") {
-    const wanted = String(body.level ?? "").toLowerCase();
-    if (wanted !== "elementary" && wanted !== "secondary") {
-      return NextResponse.json({ error: "Pick elementary (BEED) or secondary (BSED) first." }, { status: 400 });
-    }
-    scope = "level";
-    level = wanted;
+  // Plan, scope, subject and majorship are validated in one place, shared with
+  // the manual (GCash / bank) route.
+  const resolved = await resolveOrder(admin, body);
+  if (!resolved.ok) {
+    return NextResponse.json({ error: resolved.error }, { status: resolved.status });
   }
-
-  // A subject plan must name a paper the track really has, checked against the
-  // bank — a made-up subject would otherwise buy a token that unlocks nothing.
-  let subject: string | null = null;
-  let major: string | null = null;
-  if (plan.needsSubject) {
-    subject = String(body.subject ?? "").trim();
-    if (!subject) {
-      return NextResponse.json({ error: "Pick a subject first." }, { status: 400 });
-    }
-    const { data: hit, error } = await admin
-      .from("exam_questions")
-      .select("id")
-      .eq("track", track)
-      .eq("is_active", true)
-      .eq("subject", subject)
-      .limit(1);
-    if (error) {
-      return NextResponse.json({ error: "Could not check the subject list." }, { status: 500 });
-    }
-    if (!hit || hit.length === 0) {
-      return NextResponse.json({ error: `"${subject}" is not a ${track} subject.` }, { status: 400 });
-    }
-
-    // "Specialization" is not one paper — English, Filipino, Mathematics... each
-    // is its own majorship, and a ₱299 pass buys exactly one of them.
-    if (subject === "Specialization") {
-      const wanted = String(body.major ?? "").trim();
-      if (!wanted) {
-        return NextResponse.json({ error: "Pick your majorship first." }, { status: 400 });
-      }
-      const { data: majorHit, error: majorErr } = await admin
-        .from("exam_questions")
-        .select("id")
-        .eq("track", track)
-        .eq("is_active", true)
-        .eq("subject", "Specialization")
-        .eq("specialization", wanted)
-        .limit(1);
-      if (majorErr) {
-        return NextResponse.json({ error: "Could not check the majorship list." }, { status: 500 });
-      }
-      if (!majorHit || majorHit.length === 0) {
-        return NextResponse.json({ error: `"${wanted}" is not a ${track} majorship.` }, { status: 400 });
-      }
-      major = wanted;
-    }
-  }
+  const { planId, plan, track, scope, level, subject, major } = resolved.order;
 
   const paymentId = crypto.randomUUID();
 

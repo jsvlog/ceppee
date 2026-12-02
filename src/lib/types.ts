@@ -329,6 +329,8 @@ export interface OnlinePayment {
   scope: SubScope | null;
   level: "elementary" | "secondary" | null;
   subject: string | null;
+  /** The majorship, when the subject is "Specialization". */
+  specialization?: string | null;
   amount: number;
   currency: string;
   status: "pending" | "paid" | "failed" | "cancelled";
@@ -340,5 +342,14 @@ export interface OnlinePayment {
   failure_note: string | null;
   created_at: string;
   paid_at: string | null;
+  /** Manual (GCash / bank) orders only. */
+  provider_ref?: string | null;
+  reference_number?: string | null;
+  proof_path?: string | null;
+  payer_name?: string | null;
+  payer_contact?: string | null;
+  customer_note?: string | null;
+  reviewed_at?: string | null;
+  raw?: Record<string, unknown> | null;
   profile?: { email: string | null; full_name: string | null } | null;
 }

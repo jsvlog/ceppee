@@ -49,6 +49,53 @@ export async function POST(request: NextRequest) {
         return NextResponse.json({ ok: true });
       }
 
+      /* ---------- MANUAL PAYMENTS (GCash / bank + receipt) ---------- */
+      case "approve_manual_payment": {
+        const { data: row, error: readError } = await admin
+          .from("payments")
+          .select("id, status, provider, payment_method, reference_number")
+          .eq("id", payload.payment_id)
+          .maybeSingle();
+        if (readError) throw readError;
+        if (!row) throw new Error("Payment not found");
+        if (row.provider !== "manual") throw new Error("This is not a manual payment");
+        if (row.status !== "pending") throw new Error(`Already ${row.status}`);
+
+        // The same function an online purchase uses — scope, level, subject,
+        // majorship, stacking and the exam-date cut-off all behave identically.
+        const { data: granted, error: actError } = await admin.rpc("activate_payment", {
+          p_payment_id: row.id,
+          p_provider_ref: row.reference_number ? `manual:${row.reference_number}` : null,
+          p_method: row.payment_method ?? "manual",
+          p_raw: { source: "manual", approved_by: user.id },
+        });
+        if (actError) throw actError;
+
+        await admin
+          .from("payments")
+          .update({ reviewed_at: new Date().toISOString(), reviewed_by: user.id })
+          .eq("id", row.id);
+
+        const result = Array.isArray(granted) ? granted[0] : granted;
+        return NextResponse.json({ ok: true, expires_at: result?.expires_at ?? null, days: result?.days ?? null });
+      }
+      case "reject_manual_payment": {
+        const note = String(payload.note ?? "").trim().slice(0, 400) || "Receipt could not be verified.";
+        const { error } = await admin
+          .from("payments")
+          .update({
+            status: "cancelled",
+            failure_note: note,
+            reviewed_at: new Date().toISOString(),
+            reviewed_by: user.id,
+          })
+          .eq("id", payload.payment_id)
+          .eq("provider", "manual")
+          .eq("status", "pending");
+        if (error) throw error;
+        return NextResponse.json({ ok: true });
+      }
+
       /* ---------- SUBSCRIPTIONS (manual management) ---------- */
       case "grant_sub": {
         const days = Number(payload.days) || 180;

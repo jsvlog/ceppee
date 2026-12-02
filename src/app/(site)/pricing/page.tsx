@@ -2,9 +2,9 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
 import { getBankStats, getBankMajors, getUserContext } from "@/lib/queries";
-import { activeProvider } from "@/lib/xendit";
 import { accessUntil, canAccess } from "@/lib/access";
 import { PLANS } from "@/lib/paymongo";
+import { getPaymentInstructions } from "@/lib/payment-instructions";
 import PlanCheckout, { type PlanOption } from "@/components/PlanCheckout";
 import type { BankStat, Track } from "@/lib/types";
 
@@ -38,23 +38,24 @@ export default async function PricingPage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const sp = await searchParams;
-  const { user, subs } = await getUserContext();
+  const { user, profile, subs } = await getUserContext();
   const supabase = await createClient();
 
-  const [{ data: settings }, letBank, cseBank, majorsRaw] = await Promise.all([
+  const [{ data: settings }, letBank, cseBank, majorsRaw, instructions] = await Promise.all([
     supabase.from("site_settings").select("key, value").in("key", ["exam_date_CSE", "exam_date_LET"]),
     getBankStats("LET"),
     getBankStats("CSE"),
     getBankMajors("LET"),
+    getPaymentInstructions(),
   ]);
 
   const examDates = Object.fromEntries((settings ?? []).map((r) => [r.key as string, r.value as string])) as Record<
     string,
     string
   >;
-  // Either gateway will do, unless payments are deliberately paused while the
-  // payment account is still being verified.
-  const enabled = activeProvider() !== null && process.env.PAYMENTS_PAUSED !== "1";
+  // Payments are manual now (GCash / Maya / bank + receipt), so there is no
+  // gateway to be configured: a track with items is a track you can buy.
+  const payerName = profile?.full_name ?? "";
 
   const bankSize: Record<Track, number> = {
     LET: (letBank as BankStat[]).reduce((a, b) => a + b.total, 0),
@@ -333,8 +334,9 @@ export default async function PricingPage({
                 <PlanCheckout
                   track={track}
                   plans={[completeOption]}
-                  enabled={enabled}
                   isSignedIn={Boolean(user)}
+                  instructions={instructions}
+                  defaultName={payerName}
                   activeUntil={null}
                   level={track === "LET" ? level : null}
                 />
@@ -344,8 +346,9 @@ export default async function PricingPage({
                 <PlanCheckout
                   track={track}
                   plans={[monthlyOption]}
-                  enabled={enabled}
                   isSignedIn={Boolean(user)}
+                  instructions={instructions}
+                  defaultName={payerName}
                   activeUntil={null}
                   level={track === "LET" ? level : null}
                 />
@@ -374,8 +377,9 @@ export default async function PricingPage({
                   level={track === "LET" ? level : null}
                   columns={2}
                   plans={coreSubjects.map((s) => subjectOption(s))}
-                  enabled={enabled}
                   isSignedIn={Boolean(user)}
+                  instructions={instructions}
+                  defaultName={payerName}
                   activeUntil={null}
                 />
               </div>
@@ -397,8 +401,9 @@ export default async function PricingPage({
                   level={track === "LET" ? level : null}
                   columns={2}
                   plans={majors.map((s) => subjectOption(s))}
-                  enabled={enabled}
                   isSignedIn={Boolean(user)}
+                  instructions={instructions}
+                  defaultName={payerName}
                   activeUntil={null}
                 />
               </div>
@@ -407,23 +412,29 @@ export default async function PricingPage({
         )}
 
         <div className="card mx-auto mt-14 max-w-2xl p-8 text-center">
-          <h2 className="mb-3 text-xl font-bold text-[#16331f]">What happens after you pay</h2>
-          <div className="grid grid-cols-1 gap-4 text-sm text-[#5c7863] sm:grid-cols-3">
+          <h2 className="mb-1 text-xl font-bold text-[#16331f]">What happens after you pick a plan</h2>
+          <p className="mb-5 text-sm text-[#5c7863]">
+            We take GCash, Maya and bank transfer. No card needed, no gateway account to create.
+          </p>
+          <div className="grid grid-cols-1 gap-4 text-left text-sm text-[#5c7863] sm:grid-cols-3">
             <div className="rounded-2xl bg-[#dcfce7] p-4">
               <div className="mb-1 text-2xl">1️⃣</div>
-              Pick a plan — you are sent to PayMongo
+              <strong className="text-[#16331f]">Send the payment</strong>
+              <p className="mt-1 text-xs">The GCash number and bank details appear the moment you tap a plan.</p>
             </div>
             <div className="rounded-2xl bg-[#dcfce7] p-4">
               <div className="mb-1 text-2xl">2️⃣</div>
-              Pay with GCash, Maya, QR Ph or card
+              <strong className="text-[#16331f]">Upload your receipt</strong>
+              <p className="mt-1 text-xs">Screenshot or photo, plus the reference number and the name you paid from.</p>
             </div>
             <div className="rounded-2xl bg-[#dcfce7] p-4">
               <div className="mb-1 text-2xl">3️⃣</div>
-              Access unlocks automatically — no waiting for approval
+              <strong className="text-[#16331f]">We check it, you unlock</strong>
+              <p className="mt-1 text-xs">Usually within a few hours. Status shows in your dashboard, no chasing needed.</p>
             </div>
           </div>
           <p className="mt-6 text-xs text-[#94a896]">
-            Manual GCash transfers are closed — every pass is bought and unlocked here.
+            Paid already and still locked? Message us on Facebook with the reference number and we will look it up.
           </p>
         </div>
       </div>

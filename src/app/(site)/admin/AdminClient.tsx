@@ -48,6 +48,7 @@ export default function AdminClient({
   testimonials,
   coaches,
   onlinePayments,
+  proofUrls = {},
   studyRooms = [],
 }: {
   stats: Record<string, number>;
@@ -61,6 +62,8 @@ export default function AdminClient({
   testimonials: Testimonial[];
   coaches: Coach[];
   onlinePayments: (OnlinePayment & { profile?: { email: string | null; full_name: string | null } | null })[];
+  /** Signed, one-hour links for receipt files in the private bucket, keyed by storage path. */
+  proofUrls?: Record<string, string>;
   studyRooms?: StudyRoom[];
 }) {
   const router = useRouter();
@@ -97,7 +100,11 @@ export default function AdminClient({
     }
   };
 
-  // Manual GCash verification is gone: PayMongo grants access itself.
+  // Manual (GCash / bank) orders: the ones waiting for a human sit on top.
+  const manualRows = onlinePayments.filter((p) => p.provider === "manual");
+  const manualPending = manualRows.filter((p) => p.status === "pending");
+  const autoPayments = onlinePayments.filter((p) => p.provider !== "manual");
+  // Legacy payment_requests queue — only a badge count remains.
   const legacyPayments = payments.filter((p) => p.status === "pending");
 
   return (
@@ -142,9 +149,9 @@ export default function AdminClient({
             }`}
           >
             {t.label}
-            {t.id === "payments" && legacyPayments.length > 0 && (
+            {t.id === "payments" && legacyPayments.length + manualPending.length > 0 && (
               <span className="absolute -right-1 -top-1 flex h-5 w-5 items-center justify-center rounded-full bg-[#15803d] text-[10px] font-black text-white">
-                {legacyPayments.length}
+                {legacyPayments.length + manualPending.length}
               </span>
             )}
           </button>
@@ -154,10 +161,12 @@ export default function AdminClient({
       {/* ============ PAYMENTS ============ */}
       {tab === "payments" && (
         <div className="space-y-8">
+          <ManualQueue rows={manualRows} proofUrls={proofUrls} />
+
           <section>
             <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
               <h2 className="text-lg font-bold text-[#16331f]">
-                🌐 Online payments — PayMongo ({onlinePayments.length})
+                🌐 Card &amp; e-wallet orders ({autoPayments.length})
               </h2>
               <button
                 onClick={reconcile}
@@ -168,12 +177,12 @@ export default function AdminClient({
               </button>
             </div>
             <div className="card divide-y divide-[#d9e6d3]">
-              {onlinePayments.length === 0 && (
+              {autoPayments.length === 0 && (
                 <div className="p-6 text-sm text-[#5c7863]">
-                  Nothing yet. Students who pay through PayMongo appear here the moment checkout starts.
+                  No card or e-wallet orders. Students pay by GCash or bank transfer now — those appear above.
                 </div>
               )}
-              {onlinePayments.map((p) => {
+              {autoPayments.map((p) => {
                 const amount = p.amount / 100;
                 return (
                   <div key={p.id} className="flex flex-wrap items-center justify-between gap-3 p-4 text-sm">
@@ -266,6 +275,240 @@ export default function AdminClient({
 }
 
 /* ================= sub-components ================= */
+
+/* ============ manual payments: GCash / bank + uploaded receipt ============ */
+
+const PLAN_TEXT: Record<string, string> = {
+  monthly: "Monthly ₱149",
+  subject: "One paper ₱299",
+  beed: "Complete BEED ₱399",
+  bsed: "Complete BSED ₱499",
+  csec: "Complete CSE ₱499",
+  season: "Season ₱500",
+};
+
+function ManualQueue({ rows, proofUrls }: { rows: OnlinePayment[]; proofUrls: Record<string, string> }) {
+  const router = useRouter();
+  const [busyId, setBusyId] = useState<string | null>(null);
+  const [flash, setFlash] = useState<{ ok: boolean; text: string } | null>(null);
+  const [rejecting, setRejecting] = useState<{ id: string; note: string } | null>(null);
+
+  const pending = rows.filter((r) => r.status === "pending");
+  const decided = rows.filter((r) => r.status !== "pending").slice(0, 20);
+
+  const approve = async (row: OnlinePayment) => {
+    setBusyId(row.id);
+    setFlash(null);
+    try {
+      const res = (await postAdmin("approve_manual_payment", { payment_id: row.id })) as {
+        days?: number | null;
+        expires_at?: string | null;
+      };
+      setFlash({
+        ok: true,
+        text: `Approved — ${row.payer_name ?? row.profile?.email ?? "student"} unlocked${
+          res.days ? ` for ${res.days} days` : ""
+        }${res.expires_at ? ` (until ${fmtDate(res.expires_at)})` : ""}.`,
+      });
+      router.refresh();
+    } catch (e) {
+      setFlash({ ok: false, text: e instanceof Error ? e.message : "Could not approve that payment." });
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const reject = async () => {
+    if (!rejecting) return;
+    setBusyId(rejecting.id);
+    setFlash(null);
+    try {
+      await postAdmin("reject_manual_payment", { payment_id: rejecting.id, note: rejecting.note });
+      setFlash({ ok: true, text: "Rejected. The student sees the reason in their payment history." });
+      setRejecting(null);
+      router.refresh();
+    } catch (e) {
+      setFlash({ ok: false, text: e instanceof Error ? e.message : "Could not reject that payment." });
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  return (
+    <section>
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+        <h2 className="text-lg font-bold text-[#16331f]">
+          🧾 Manual payments — waiting for review ({pending.length})
+        </h2>
+        <span className="rounded-full bg-[#fef9c3] px-3 py-1 text-xs font-bold text-[#92400e]">
+          Approving unlocks the pass immediately
+        </span>
+      </div>
+
+      {flash && (
+        <div
+          className={`mb-4 rounded-xl px-4 py-3 text-sm ${
+            flash.ok ? "bg-[#dcfce7] text-[#166534]" : "bg-[#fee2e2] text-[#991b1b]"
+          }`}
+        >
+          {flash.ok ? "✅ " : "✕ "}
+          {flash.text}
+        </div>
+      )}
+
+      {pending.length === 0 ? (
+        <div className="card p-6 text-sm text-[#5c7863]">
+          Nothing waiting. A student who pays by GCash or bank transfer and uploads the receipt lands here.
+        </div>
+      ) : (
+        <div className="space-y-4">
+          {pending.map((p) => {
+            const url = p.proof_path ? proofUrls[p.proof_path] : null;
+            const isPdf = (p.proof_path ?? "").toLowerCase().endsWith(".pdf");
+            const paidOn = typeof p.raw?.paid_on === "string" ? (p.raw.paid_on as string) : null;
+            return (
+              <div key={p.id} className="card border-2 border-[#fde68a] p-5">
+                <div className="grid grid-cols-1 gap-5 md:grid-cols-[1fr_auto]">
+                  <div className="space-y-2 text-sm">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className={`rounded-full px-2 py-0.5 text-xs font-bold ${trackPill(p.track)}`}>{p.track}</span>
+                      <span className="rounded-full bg-[#16331f] px-2 py-0.5 text-xs font-bold text-white">
+                        {PLAN_TEXT[p.plan] ?? p.plan}
+                      </span>
+                      {(p.specialization || p.subject) && p.plan === "subject" && (
+                        <span className="rounded-full border border-[#e6efe1] bg-white px-2 py-0.5 text-xs font-semibold text-[#3d5c44]">
+                          {p.specialization ?? p.subject}
+                        </span>
+                      )}
+                      <strong className="ml-auto text-base text-[#16331f]">{peso(p.amount / 100)}</strong>
+                    </div>
+
+                    <Row k="Account" v={p.profile?.email || p.user_id.slice(0, 8)} />
+                    <Row k="Paid from" v={<strong>{p.payer_name || "—"}</strong>} />
+                    <Row k="Contact" v={p.payer_contact || "—"} />
+                    <Row k="Method" v={(p.payment_method || "—").toUpperCase()} />
+                    <Row k="Reference #" v={<strong className="font-mono">{p.reference_number || "—"}</strong>} />
+                    <Row k="Paid on" v={paidOn || "not stated"} />
+                    <Row k="Submitted" v={fmtDateTime(p.created_at)} />
+                    {p.customer_note && (
+                      <p className="rounded-lg bg-[#f6faf4] px-3 py-2 text-xs text-[#5c7863]">
+                        “{p.customer_note}”
+                      </p>
+                    )}
+
+                    <div className="flex flex-wrap gap-2 pt-1">
+                      <button
+                        disabled={busyId !== null}
+                        onClick={() => void approve(p)}
+                        className="rounded-xl bg-gradient-to-br from-[#22c55e] to-[#16a34a] px-5 py-2.5 text-sm font-bold text-white shadow-md transition hover:-translate-y-0.5 disabled:opacity-50"
+                      >
+                        {busyId === p.id ? "Working…" : "✓ Approve & unlock"}
+                      </button>
+                      <button
+                        disabled={busyId !== null}
+                        onClick={() => setRejecting({ id: p.id, note: "" })}
+                        className="rounded-xl border border-[#fecaca] bg-white px-5 py-2.5 text-sm font-bold text-[#991b1b] transition hover:bg-[#fee2e2] disabled:opacity-50"
+                      >
+                        ✕ Reject
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="md:w-48">
+                    <div className="mb-2 text-xs font-bold uppercase tracking-wider text-[#5c7863]">Receipt</div>
+                    {url ? (
+                      <a href={url} target="_blank" rel="noopener noreferrer" className="block">
+                        {isPdf ? (
+                          <span className="flex h-32 items-center justify-center rounded-xl border border-[#d9e6d3] bg-[#f6faf4] text-sm font-bold text-[#15803d]">
+                            📄 Open PDF receipt
+                          </span>
+                        ) : (
+                          /* eslint-disable-next-line @next/next/no-img-element */
+                          <img
+                            src={url}
+                            alt="Payment receipt"
+                            className="max-h-48 rounded-xl border border-[#d9e6d3] object-contain transition hover:opacity-90"
+                          />
+                        )}
+                      </a>
+                    ) : (
+                      <div className="rounded-xl bg-[#fee2e2] p-6 text-center text-xs font-semibold text-[#991b1b]">
+                        No receipt attached
+                      </div>
+                    )}
+                    {url && (
+                      <a
+                        href={url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="mt-1 block text-center text-[11px] font-bold text-[#15803d] underline"
+                      >
+                        Open full size
+                      </a>
+                    )}
+                    <p className="mt-1 text-center text-[10px] text-[#94a896]">Check the amount, the ref # and the name.</p>
+                  </div>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      {decided.length > 0 && (
+        <div className="mt-6">
+          <h3 className="mb-2 text-sm font-bold text-[#3d5c44]">Recently decided</h3>
+          <div className="card divide-y divide-[#d9e6d3]">
+            {decided.map((p) => (
+              <div key={p.id} className="flex flex-wrap items-center justify-between gap-2 p-3 text-sm">
+                <div>
+                  <span className="font-semibold text-[#16331f]">{p.payer_name || p.profile?.email || p.user_id.slice(0, 8)}</span>
+                  <span className="ml-2 text-xs text-[#5c7863]">
+                    {p.track} · {PLAN_TEXT[p.plan] ?? p.plan} · {peso(p.amount / 100)}
+                  </span>
+                  {p.failure_note && <div className="text-xs text-[#991b1b]">{p.failure_note}</div>}
+                </div>
+                <span className={`badge badge-${p.status === "paid" ? "approved" : "rejected"}`}>
+                  {p.status === "paid" ? "approved" : p.status}
+                </span>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {rejecting && (
+        <Modal title="Reject this payment?" onClose={() => setRejecting(null)}>
+          <p className="mb-3 text-sm text-[#5c7863]">
+            The student sees this reason in their payment history. Say what was wrong so they can send the right
+            receipt.
+          </p>
+          <input
+            className="input-warm mb-3 w-full text-sm"
+            placeholder="e.g. The amount received was ₱149, not ₱499."
+            value={rejecting.note}
+            onChange={(e) => setRejecting({ ...rejecting, note: e.target.value })}
+          />
+          <div className="flex gap-2">
+            <button
+              disabled={busyId !== null}
+              onClick={() => void reject()}
+              className="flex-1 rounded-xl bg-[#ef4444] py-2.5 text-sm font-bold text-white disabled:opacity-50"
+            >
+              {busyId ? "Working…" : "Confirm reject"}
+            </button>
+            <button
+              onClick={() => setRejecting(null)}
+              className="rounded-xl border border-[#d9e6d3] px-4 text-sm text-[#5c7863]"
+            >
+              Cancel
+            </button>
+          </div>
+        </Modal>
+      )}
+    </section>
+  );
+}
 
 function StatCard({ label, value, hi }: { label: string; value: number; hi?: boolean }) {
   return (
@@ -2087,13 +2330,29 @@ function SettingsTab({
   run: (action: string, payload: Record<string, unknown>, okMsg: string) => Promise<void>;
 }) {
   const get = (k: string) => settings.find((s) => s.key === k)?.value || "";
+  // The seed rows from the first schema load are still what students would see.
+  const seeded = ["0917 000 0000", "0000-0000-00"].some(
+    (v) => get("gcash_number") === v || get("bank_account_number") === v
+  );
   return (
     <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+      {seeded && (
+        <div className="rounded-2xl border-2 border-[#fecaca] bg-[#fee2e2] p-5 lg:col-span-2">
+          <p className="text-sm font-bold text-[#991b1b]">
+            ⚠️ The GCash / bank details below are still the placeholder values.
+          </p>
+          <p className="mt-1 text-xs text-[#991b1b]">
+            Students see exactly what is typed here in the payment window — nothing is checked. Put the real GCash
+            number and bank account before telling anyone to pay, or the money goes nowhere.
+          </p>
+        </div>
+      )}
       <div className="card p-6">
         <h3 className="mb-4 font-bold text-[#16331f]">📱 GCash Details</h3>
         <div className="space-y-4">
           <SettingField label="GCash Number" value={get("gcash_number")} onSave={(v) => run("save_setting", { key: "gcash_number", value: v }, "GCash number saved")} busy={busy} />
           <SettingField label="GCash Account Name" value={get("gcash_name")} onSave={(v) => run("save_setting", { key: "gcash_name", value: v }, "GCash name saved")} busy={busy} />
+          <SettingField label="GCash QR image URL (optional)" value={get("pay_qr_url")} onSave={(v) => run("save_setting", { key: "pay_qr_url", value: v }, "QR image saved")} busy={busy} />
         </div>
       </div>
       <div className="card p-6">
@@ -2103,6 +2362,19 @@ function SettingsTab({
           <SettingField label="Account Name" value={get("bank_account_name")} onSave={(v) => run("save_setting", { key: "bank_account_name", value: v }, "Account name saved")} busy={busy} />
           <SettingField label="Account Number" value={get("bank_account_number")} onSave={(v) => run("save_setting", { key: "bank_account_number", value: v }, "Account number saved")} busy={busy} />
         </div>
+      </div>
+      <div className="card p-6 lg:col-span-2">
+        <h3 className="mb-1 font-bold text-[#16331f]">🧾 Note shown in the payment window</h3>
+        <p className="mb-4 text-xs text-[#5c7863]">
+          The small line under the GCash and bank boxes — e.g. how long verification takes, or which account to use.
+        </p>
+        <SettingField
+          label="Payment instructions"
+          textarea
+          value={get("payment_instructions")}
+          onSave={(v) => run("save_setting", { key: "payment_instructions", value: v }, "Payment note saved")}
+          busy={busy}
+        />
       </div>
       <div className="card p-6 lg:col-span-2">
         <h3 className="mb-1 font-bold text-[#16331f]">🗓️ Exam dates — where every season pass stops</h3>

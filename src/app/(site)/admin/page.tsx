@@ -117,6 +117,19 @@ export default async function AdminPage() {
     profile: profileById.get(p.user_id) ?? null,
   }));
 
+  // Receipts live in a PRIVATE bucket, so the admin panel shows a one-hour
+  // signed link instead of a public URL. Only the open manual orders need one.
+  const pendingProofs = onlineWithProfile
+    .filter((p) => p.provider === "manual" && p.status === "pending" && p.proof_path)
+    .map((p) => p.proof_path as string);
+  const proofUrls: Record<string, string> = {};
+  if (pendingProofs.length > 0) {
+    const { data: signed } = await admin.storage.from("payment-proofs").createSignedUrls(pendingProofs, 3600);
+    for (const row of signed ?? []) {
+      if (row.path && row.signedUrl) proofUrls[row.path] = row.signedUrl;
+    }
+  }
+
   return (
     <AdminClient
       stats={(stats as unknown as Record<string, number>) || {}}
@@ -130,6 +143,7 @@ export default async function AdminPage() {
       testimonials={(testimonials as Testimonial[]) || []}
       coaches={(coaches as Coach[]) || []}
       onlinePayments={onlineWithProfile}
+      proofUrls={proofUrls}
       studyRooms={(studyRooms as StudyRoom[]) || []}
     />
   );

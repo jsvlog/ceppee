@@ -1,9 +1,10 @@
 "use client";
 
 import { useState } from "react";
-import Link from "next/link";
 import type { Track } from "@/lib/types";
 import type { PlanId } from "@/lib/paymongo";
+import type { PaymentInstructions } from "@/lib/payment-instructions";
+import ManualPayModal from "@/components/ManualPayModal";
 
 export interface PlanOption {
   id: PlanId;
@@ -25,70 +26,44 @@ export interface PlanOption {
 
 /**
  * The ways to pay, for one track (and one level, on LET). Prices come from the
- * server — they must match PLANS in @/lib/paymongo. The browser only posts
- * {track, plan, subject}; the amount is never sent from here.
+ * server — they must match PLANS in @/lib/paymongo.
+ *
+ * Payment is manual: a button opens the transfer instructions and the receipt
+ * form. Nothing goes to a gateway, and nothing unlocks until an admin checks the
+ * receipt — see /api/payment-request and the admin Payments tab.
  */
 export default function PlanCheckout({
   track,
   plans,
-  enabled,
   isSignedIn,
   activeUntil,
+  defaultName = "",
+  instructions,
   columns = 1,
   level = null,
 }: {
   track: Track;
   plans: PlanOption[];
-  enabled: boolean;
   isSignedIn: boolean;
   /** Whole-track pass already running, shown as a banner. */
   activeUntil: string | null;
+  /** Pre-fills the "name on the account" field in the receipt form. */
+  defaultName?: string;
+  instructions: PaymentInstructions;
   columns?: 1 | 2;
   /** elementary | secondary — the monthly pass is scoped to it on LET. */
   level?: "elementary" | "secondary" | null;
 }) {
-  const [busy, setBusy] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [open, setOpen] = useState<PlanOption | null>(null);
   const isLET = track === "LET";
   const accentBtn = isLET ? "btn-gold" : "btn-primary";
 
-  const start = async (plan: PlanOption) => {
-    setError(null);
+  const start = (plan: PlanOption) => {
     if (!isSignedIn) {
       window.location.href = `/login?mode=signup&next=${encodeURIComponent("/pricing")}`;
       return;
     }
-    setBusy(plan.id + (plan.subject ?? ""));
-    try {
-      const res = await fetch("/api/paymongo/checkout", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          track,
-          plan: plan.id,
-          subject: plan.subject,
-          major: plan.major,
-          level,
-        }),
-      });
-      const json = (await res.json().catch(() => ({}))) as { url?: string; error?: string };
-      if (!res.ok || !json.url) {
-        // The server says PAUSED while the payment account is being verified; a
-        // student should read a sentence, not an error code.
-        if (json.error === "PAUSED") {
-          setError(
-            "Card and GCash payments open in a few days — the review center's payment account is being verified right now. Check back shortly."
-          );
-          setBusy(null);
-          return;
-        }
-        throw new Error(json.error || "Could not start the checkout.");
-      }
-      window.location.href = json.url;
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "Something went wrong. Please try again.");
-      setBusy(null);
-    }
+    setOpen(plan);
   };
 
   return (
@@ -104,7 +79,10 @@ export default function PlanCheckout({
       )}
 
       {plans.map((p) => {
-        const key = p.id + (p.subject ?? "");
+        // A majorship card is plan "subject" + subject "Specialization" + its
+        // major — without the major every majorship shares one key and React
+        // drops all but the first.
+        const key = p.id + (p.subject ?? "") + (p.major ?? "");
         const tinted = p.featured || p.ownedUntil;
         return (
           <div
@@ -148,44 +126,37 @@ export default function PlanCheckout({
             ) : (
               <button
                 type="button"
-                disabled={!enabled || busy !== null}
-                onClick={() => void start(p)}
+                onClick={() => start(p)}
                 className={`mt-3 w-full py-3 text-sm ${
-                  tinted ? accentBtn : "rounded-xl border border-[#d9e6d3] bg-white font-bold text-[#3d5c44] hover:border-[#d4af37]"
-                } disabled:opacity-50`}
+                  tinted
+                    ? accentBtn
+                    : "rounded-xl border border-[#d9e6d3] bg-white font-bold text-[#3d5c44] hover:border-[#d4af37]"
+                }`}
               >
-                {busy === key
-                  ? "Opening PayMongo…"
-                  : isSignedIn
-                    ? `Pay ₱${p.price.toLocaleString()} — GCash or card`
-                    : "Create account to pay"}
+                {isSignedIn
+                  ? `Get this pass — ₱${p.price.toLocaleString()}`
+                  : "Create account to pay"}
               </button>
             )}
           </div>
         );
       })}
 
-      {!enabled && (
-        <p className="rounded-xl bg-[#fffbeb] px-3 py-2 text-xs font-semibold text-[#b45309] sm:col-span-2">
-          Card and GCash payments open in a few days — the review center's payment account is being
-          verified right now. Everything else is ready; check back shortly.
-        </p>
-      )}
-
-      {error && (
-        <p className="rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700 sm:col-span-2">
-          {error}
-        </p>
-      )}
-
       <p className="text-center text-[11px] text-[#94a896] sm:col-span-2">
-        Secure checkout by HitPay. We never see your card or GCash details.{" "}
-        {isSignedIn && (
-          <Link href="/dashboard" className="font-semibold underline decoration-[#d4af37] decoration-2 underline-offset-2">
-            Prefer GCash transfer?
-          </Link>
-        )}
+        Pay by GCash, Maya or bank transfer, then send us the receipt. Your pass switches on as soon as we
+        check it — usually within a few hours.
       </p>
+
+      {open && (
+        <ManualPayModal
+          track={track}
+          plan={open}
+          level={level}
+          instructions={instructions}
+          defaultName={defaultName}
+          onClose={() => setOpen(null)}
+        />
+      )}
     </div>
   );
 }

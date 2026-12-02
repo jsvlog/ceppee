@@ -62,7 +62,7 @@ const HERO_PACKAGES: { plan: PlanId; label: string }[] = [
 const faqs = [
   {
     q: "How do I pay?",
-    a: "GCash, Maya, QR Ph or card, straight from the pricing page. You pick a plan, you are taken to a secure PayMongo checkout, and the moment you pay your access unlocks by itself — no receipt to send, no waiting for approval.",
+    a: "By GCash, Maya or bank transfer — no card needed. Pick a plan on the pricing page and the GCash number and bank details appear right there. Send the exact amount, upload a screenshot of your receipt, and your pass switches on as soon as we check it — usually within a few hours.",
   },
   {
     q: "How much is it and how long is my access?",

@@ -397,12 +397,19 @@ export default function DashboardClient({
         )}
       </div>
 
-      {/* Payment history (PayMongo orders) */}
+      {/* Payment history — manual (GCash / bank) orders and any older gateway ones */}
       <div>
         <h2 className="mb-4 text-xl font-bold text-[#16331f]">💳 Payment history</h2>
+        {payments.some((p) => p.provider === "manual" && p.status === "pending") && (
+          <div className="mb-3 rounded-xl bg-[#fffbeb] px-4 py-3 text-sm font-semibold text-[#b45309]">
+            🧾 We are checking the receipt you sent. Your pass switches on by itself the moment it is approved —
+            nothing else to do.
+          </div>
+        )}
         {payments.length === 0 ? (
           <div className="card p-6 text-sm text-[#5c7863]">
-            Nothing yet. Buy a pass from the pricing page and it shows up here — access unlocks by itself.
+            Nothing yet. Pick a pass on the pricing page, send the payment and upload the receipt — it shows up
+            here.
           </div>
         ) : (
           <div className="card divide-y divide-[#d9e6d3]">
@@ -413,13 +420,24 @@ export default function DashboardClient({
                     {trackMeta[p.track].emoji} {p.track} — {PLAN_LABEL[p.plan] ?? p.plan} · {peso(p.amount / 100)}
                   </div>
                   <div className="text-xs text-[#5c7863]">
-                    {p.subject ? `${p.subject} · ` : ""}
+                    {p.specialization ?? p.subject ? `${p.specialization ?? p.subject} · ` : ""}
                     {p.payment_method ? `${p.payment_method} · ` : ""}
                     {fmtDateTime(p.created_at)}
                   </div>
+                  {p.provider === "manual" && p.status === "cancelled" && p.failure_note && (
+                    <div className="mt-1 text-xs text-[#991b1b]">{p.failure_note}</div>
+                  )}
                 </div>
                 <span className={`badge badge-${p.status === "paid" ? "active" : p.status === "pending" ? "pending" : "expired"}`}>
-                  {p.status === "paid" ? "✓ Paid" : p.status === "pending" ? "⏳ Awaiting payment" : "✕ Not completed"}
+                  {p.status === "paid"
+                    ? "✓ Paid"
+                    : p.status === "pending"
+                      ? p.provider === "manual"
+                        ? "🧾 Checking receipt"
+                        : "⏳ Awaiting payment"
+                      : p.provider === "manual"
+                        ? "✕ Not accepted"
+                        : "✕ Not completed"}
                 </span>
               </div>
             ))}
