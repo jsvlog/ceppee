@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { peso, fmtDate, fmtDateTime } from "@/lib/format";
 import { createClient } from "@/lib/supabase/client";
@@ -2346,19 +2346,64 @@ function SettingsTab({
         </div>
       )}
       <div className="card p-6">
-        <h3 className="mb-4 font-bold text-[#16331f]">📱 GCash Details</h3>
+        <h3 className="mb-1 font-bold text-[#16331f]">📱 GCash</h3>
+        <p className="mb-4 text-xs text-[#5c7863]">
+          Same two fields as the bank block. Students can copy either one, or scan the QR.
+        </p>
         <div className="space-y-4">
-          <SettingField label="GCash Number" value={get("gcash_number")} onSave={(v) => run("save_setting", { key: "gcash_number", value: v }, "GCash number saved")} busy={busy} />
-          <SettingField label="GCash Account Name" value={get("gcash_name")} onSave={(v) => run("save_setting", { key: "gcash_name", value: v }, "GCash name saved")} busy={busy} />
-          <SettingField label="GCash QR image URL (optional)" value={get("pay_qr_url")} onSave={(v) => run("save_setting", { key: "pay_qr_url", value: v }, "QR image saved")} busy={busy} />
+          <SettingField
+            label="Account name"
+            value={get("gcash_name")}
+            onSave={(v) => run("save_setting", { key: "gcash_name", value: v }, "GCash account name saved")}
+            busy={busy}
+          />
+          <SettingField
+            label="Account number"
+            hint="The 11-digit GCash number, e.g. 0917 123 4567"
+            value={get("gcash_number")}
+            onSave={(v) => run("save_setting", { key: "gcash_number", value: v }, "GCash account number saved")}
+            busy={busy}
+          />
+          <QrUpload
+            settingKey="pay_qr_gcash"
+            title="GCash QR code (optional)"
+            current={get("pay_qr_gcash")}
+            busy={busy}
+            run={run}
+          />
         </div>
       </div>
       <div className="card p-6">
-        <h3 className="mb-4 font-bold text-[#16331f]">🏦 Bank Details</h3>
+        <h3 className="mb-1 font-bold text-[#16331f]">🏦 Bank transfer</h3>
+        <p className="mb-4 text-xs text-[#5c7863]">
+          Account name and number exactly as they appear on the bank statement.
+        </p>
         <div className="space-y-4">
-          <SettingField label="Bank Name" value={get("bank_name")} onSave={(v) => run("save_setting", { key: "bank_name", value: v }, "Bank name saved")} busy={busy} />
-          <SettingField label="Account Name" value={get("bank_account_name")} onSave={(v) => run("save_setting", { key: "bank_account_name", value: v }, "Account name saved")} busy={busy} />
-          <SettingField label="Account Number" value={get("bank_account_number")} onSave={(v) => run("save_setting", { key: "bank_account_number", value: v }, "Account number saved")} busy={busy} />
+          <SettingField
+            label="Bank name"
+            value={get("bank_name")}
+            onSave={(v) => run("save_setting", { key: "bank_name", value: v }, "Bank name saved")}
+            busy={busy}
+          />
+          <SettingField
+            label="Account name"
+            value={get("bank_account_name")}
+            onSave={(v) => run("save_setting", { key: "bank_account_name", value: v }, "Account name saved")}
+            busy={busy}
+          />
+          <SettingField
+            label="Account number"
+            value={get("bank_account_number")}
+            onSave={(v) => run("save_setting", { key: "bank_account_number", value: v }, "Account number saved")}
+            busy={busy}
+          />
+          <QrUpload
+            settingKey="pay_qr_bank"
+            title="Bank QR code (optional)"
+            current={get("pay_qr_bank")}
+            busy={busy}
+            run={run}
+          />
         </div>
       </div>
       <div className="card p-6 lg:col-span-2">
@@ -2409,6 +2454,7 @@ function SettingField({
   busy,
   textarea,
   inputType,
+  hint,
 }: {
   label: string;
   value: string;
@@ -2416,6 +2462,7 @@ function SettingField({
   busy: boolean;
   textarea?: boolean;
   inputType?: string;
+  hint?: string;
 }) {
   const [v, setV] = useState(value);
   const dirty = v !== value;
@@ -2436,6 +2483,109 @@ function SettingField({
           Save
         </button>
       </div>
+      {hint && <p className="mt-1 text-[11px] text-[#94a896]">{hint}</p>}
+    </div>
+  );
+}
+
+/**
+ * QR image upload for the payment window. The image goes into the public
+ * `payment-qr` bucket (admin-only write — see supabase/payment-qr.sql) and its
+ * public URL is stored in site_settings, so students can scan instead of typing.
+ */
+function QrUpload({
+  settingKey,
+  title,
+  current,
+  busy,
+  run,
+}: {
+  settingKey: string;
+  title: string;
+  current: string;
+  busy: boolean;
+  run: (action: string, payload: Record<string, unknown>, okMsg: string) => Promise<void>;
+}) {
+  const [uploading, setUploading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  const pick = async (file: File | null) => {
+    setError(null);
+    if (!file) return;
+    if (!file.type.startsWith("image/")) {
+      setError("Use a PNG or JPG image.");
+      return;
+    }
+    if (file.size > 2 * 1024 * 1024) {
+      setError("Keep the image under 2 MB. A screenshot of the QR is enough.");
+      return;
+    }
+    setUploading(true);
+    try {
+      const supabase = createClient();
+      const ext = (file.name.split(".").pop() || "png").toLowerCase().replace(/[^a-z0-9]/g, "") || "png";
+      const path = `${settingKey}-${Date.now()}.${ext}`;
+      const { error: uploadError } = await supabase.storage
+        .from("payment-qr")
+        .upload(path, file, { contentType: file.type, upsert: false });
+      if (uploadError) throw new Error(uploadError.message);
+      const { data } = supabase.storage.from("payment-qr").getPublicUrl(path);
+      await run("save_setting", { key: settingKey, value: data.publicUrl }, "QR code saved");
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Upload failed.");
+    } finally {
+      setUploading(false);
+      if (inputRef.current) inputRef.current.value = "";
+    }
+  };
+
+  return (
+    <div>
+      <span className="mb-1.5 block text-sm font-semibold text-[#3d5c44]">{title}</span>
+      <div className="flex items-start gap-3">
+        {current ? (
+          /* eslint-disable-next-line @next/next/no-img-element */
+          <img
+            src={current}
+            alt={title}
+            className="h-24 w-24 shrink-0 rounded-xl border border-[#d9e6d3] bg-white object-contain p-1"
+          />
+        ) : (
+          <div className="flex h-24 w-24 shrink-0 items-center justify-center rounded-xl border-2 border-dashed border-[#d9e6d3] bg-[#f6faf4] px-2 text-center text-[11px] text-[#94a896]">
+            No QR yet
+          </div>
+        )}
+        <div className="space-y-2">
+          <button
+            type="button"
+            disabled={uploading || busy}
+            onClick={() => inputRef.current?.click()}
+            className="rounded-xl border border-[#d9e6d3] bg-white px-3 py-2 text-xs font-bold text-[#3d5c44] hover:border-[#16a34a] disabled:opacity-40"
+          >
+            {uploading ? "Uploading…" : current ? "Replace image" : "Upload QR image"}
+          </button>
+          {current && (
+            <button
+              type="button"
+              disabled={uploading || busy}
+              onClick={() => void run("save_setting", { key: settingKey, value: "" }, "QR code removed")}
+              className="block text-[11px] font-bold text-[#991b1b] underline disabled:opacity-40"
+            >
+              Remove
+            </button>
+          )}
+          <p className="text-[11px] text-[#94a896]">PNG or JPG, up to 2 MB. This is what students scan.</p>
+        </div>
+      </div>
+      <input
+        ref={inputRef}
+        type="file"
+        accept="image/png,image/jpeg,image/webp"
+        className="hidden"
+        onChange={(e) => void pick(e.target.files?.[0] ?? null)}
+      />
+      {error && <p className="mt-1 text-xs text-[#991b1b]">{error}</p>}
     </div>
   );
 }

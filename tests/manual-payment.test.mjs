@@ -79,6 +79,27 @@ test("an admin can change a decision after clicking the wrong button", () => {
   assert.ok(!ui.includes("Card &amp; e-wallet orders"), "the gateway list is gone from the admin tab");
 });
 
+test("GCash and bank settings are the same two fields, with a QR upload for each", () => {
+  const src = read("src/app/(site)/admin/AdminClient.tsx");
+  // both blocks offer Account name + Account number
+  assert.match(src, /label="Account name"[\s\S]{0,400}label="Account number"[\s\S]{0,600}settingKey="pay_qr_gcash"/);
+  assert.match(src, /label="Bank name"[\s\S]{0,400}label="Account name"[\s\S]{0,400}label="Account number"[\s\S]{0,600}settingKey="pay_qr_bank"/);
+  // the QR is a real upload into the public bucket, not a URL box
+  assert.match(src, /from\("payment-qr"\)\s*\n?\s*\.upload/);
+  assert.match(src, /getPublicUrl/);
+  assert.ok(!src.includes("pay_qr_url"), "the old paste-a-URL field is gone");
+});
+
+test("the payment window shows both QRs and lets the student copy either value", () => {
+  const modal = read("src/components/ManualPayModal.tsx");
+  assert.match(modal, /instructions\.qrGcashUrl/);
+  assert.match(modal, /instructions\.qrBankUrl/);
+  assert.match(modal, /alt="GCash QR code"/);
+  assert.match(modal, /alt="Bank QR code"/);
+  assert.match(modal, /<CopyPill value=\{instructions\.gcashName\}/);
+  assert.match(modal, /<CopyPill value=\{instructions\.bankAccountName\}/);
+});
+
 test("no page still promises a PayMongo checkout", () => {
   const pricing = read("src/app/(site)/pricing/page.tsx");
   const home = read("src/app/(site)/page.tsx");

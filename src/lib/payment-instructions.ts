@@ -2,17 +2,25 @@ import { createClient } from "@/lib/supabase/server";
 
 /**
  * Where a student sends a manual payment. Everything here is editable in
- * Admin → Settings (the same GCash / bank fields the old flow used), so the
- * owner can change an account number without a deploy.
+ * Admin → Settings, so the owner can change an account number or swap a QR
+ * image without a deploy.
+ *
+ * The GCash and bank blocks mirror each other on purpose — account name plus
+ * account number, both copyable in the payment window — because two different
+ * field sets read as a mistake.
  */
 export interface PaymentInstructions {
+  /** GCash account holder. */
   gcashName: string;
+  /** The 11-digit GCash number. */
   gcashNumber: string;
+  /** Public URL of the GCash QR image (payment-qr bucket). */
+  qrGcashUrl: string | null;
   bankName: string;
   bankAccountName: string;
   bankAccountNumber: string;
-  /** Optional GCash / bank QR image URL. */
-  qrUrl: string | null;
+  /** Public URL of the bank QR image (payment-qr bucket). */
+  qrBankUrl: string | null;
   /** Free-text line shown above the form. */
   note: string;
   /** True when GCash / bank details have never really been filled in. */
@@ -22,10 +30,11 @@ export interface PaymentInstructions {
 const KEYS = [
   "gcash_name",
   "gcash_number",
+  "pay_qr_gcash",
   "bank_name",
   "bank_account_name",
   "bank_account_number",
-  "pay_qr_url",
+  "pay_qr_bank",
   "payment_instructions",
 ] as const;
 
@@ -43,10 +52,11 @@ export async function getPaymentInstructions(): Promise<PaymentInstructions> {
   return {
     gcashName: value("gcash_name"),
     gcashNumber,
+    qrGcashUrl: value("pay_qr_gcash") || null,
     bankName: value("bank_name"),
     bankAccountName: value("bank_account_name"),
     bankAccountNumber,
-    qrUrl: value("pay_qr_url") || null,
+    qrBankUrl: value("pay_qr_bank") || null,
     note: value("payment_instructions"),
     missing:
       (!gcashNumber && !bankAccountNumber) ||

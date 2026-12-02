@@ -258,12 +258,41 @@ export default function ManualPayModal({
                 <div className="rounded-2xl border-2 border-[#bfe3c8] bg-[#f0fdf4] p-4">
                   <div className="mb-2 flex items-center gap-2 text-sm font-black text-[#16331f]">
                     <span className="rounded-md bg-[#007dfe] px-1.5 py-0.5 text-[10px] font-black text-white">GCash</span>
-                    {instructions.gcashName}
+                    GCash transfer
                   </div>
-                  <div className="flex items-center justify-between gap-3">
-                    <span className="text-lg font-black tracking-wide text-[#16331f]">{instructions.gcashNumber}</span>
-                    <CopyPill value={instructions.gcashNumber} />
-                  </div>
+                  <dl className="space-y-1.5 text-sm text-[#3d5c44]">
+                    {instructions.gcashName && (
+                      <div className="flex items-center justify-between gap-3">
+                        <dt className="text-[#5c7863]">Account name</dt>
+                        <dd className="flex items-center gap-2 font-semibold">
+                          {instructions.gcashName}
+                          <CopyPill value={instructions.gcashName} />
+                        </dd>
+                      </div>
+                    )}
+                    <div className="flex items-center justify-between gap-3">
+                      <dt className="text-[#5c7863]">Account number</dt>
+                      <dd className="flex items-center gap-2">
+                        <span className="text-lg font-black tracking-wide text-[#16331f]">{instructions.gcashNumber}</span>
+                        <CopyPill value={instructions.gcashNumber} />
+                      </dd>
+                    </div>
+                  </dl>
+                  {instructions.qrGcashUrl && (
+                    <div className="mt-3 border-t border-[#bfe3c8] pt-3 text-center">
+                      <p className="mb-1 text-[11px] font-bold uppercase tracking-wide text-[#5c7863]">
+                        or scan the GCash QR
+                      </p>
+                      <a href={instructions.qrGcashUrl} target="_blank" rel="noreferrer" className="inline-block">
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img
+                          src={instructions.qrGcashUrl}
+                          alt="GCash QR code"
+                          className="mx-auto h-40 w-40 rounded-lg bg-white object-contain p-1"
+                        />
+                      </a>
+                    </div>
+                  )}
                 </div>
               )}
 
@@ -272,11 +301,14 @@ export default function ManualPayModal({
                   <div className="mb-2 text-sm font-black text-[#16331f]">
                     🏦 {instructions.bankName || "Bank transfer"}
                   </div>
-                  <dl className="space-y-1 text-sm text-[#3d5c44]">
+                  <dl className="space-y-1.5 text-sm text-[#3d5c44]">
                     {instructions.bankAccountName && (
-                      <div className="flex justify-between gap-3">
+                      <div className="flex items-center justify-between gap-3">
                         <dt className="text-[#5c7863]">Account name</dt>
-                        <dd className="font-semibold">{instructions.bankAccountName}</dd>
+                        <dd className="flex items-center gap-2 font-semibold">
+                          {instructions.bankAccountName}
+                          <CopyPill value={instructions.bankAccountName} />
+                        </dd>
                       </div>
                     )}
                     {instructions.bankAccountNumber && (
@@ -289,15 +321,28 @@ export default function ManualPayModal({
                       </div>
                     )}
                   </dl>
+                  {instructions.qrBankUrl && (
+                    <div className="mt-3 border-t border-[#e6efe1] pt-3 text-center">
+                      <p className="mb-1 text-[11px] font-bold uppercase tracking-wide text-[#5c7863]">
+                        or scan the {instructions.bankName || "bank"} QR
+                      </p>
+                      <a href={instructions.qrBankUrl} target="_blank" rel="noreferrer" className="inline-block">
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img
+                          src={instructions.qrBankUrl}
+                          alt="Bank QR code"
+                          className="mx-auto h-40 w-40 rounded-lg bg-white object-contain p-1"
+                        />
+                      </a>
+                    </div>
+                  )}
                 </div>
               )}
 
-              {instructions.qrUrl && (
-                <div className="rounded-2xl border border-[#e6efe1] bg-white p-3 text-center">
-                  <p className="mb-2 text-xs font-bold text-[#3d5c44]">Or scan the QR</p>
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={instructions.qrUrl} alt="Payment QR code" className="mx-auto h-40 w-40 rounded-lg object-contain" />
-                </div>
+              {!instructions.qrGcashUrl && !instructions.qrBankUrl && (
+                <p className="text-center text-[11px] text-[#94a896]">
+                  No QR code yet — type or copy the account details above into your GCash or bank app.
+                </p>
               )}
 
               <p className="rounded-xl bg-[#f6faf4] px-3 py-2 text-xs text-[#5c7863]">
