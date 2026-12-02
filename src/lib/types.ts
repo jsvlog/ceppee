@@ -13,6 +13,8 @@ export interface Profile {
   is_admin: boolean;
   user_label?: string | null;
   user_badge_color?: string | null;
+  avatar_url?: string | null;
+  theme?: "light" | "dark" | null;
   created_at?: string;
 }
 
@@ -43,6 +45,7 @@ export interface StudyRoomMessage {
   is_admin: boolean;
   user_label: string | null;
   user_badge_color: string | null;
+  avatar_url: string | null;
   is_me: boolean;
 }
 

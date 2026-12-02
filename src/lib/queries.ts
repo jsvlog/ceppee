@@ -102,7 +102,7 @@ export const getUserContext = cache(async (): Promise<UserContext> => {
 
   try {
     const [{ data: profile }, { data: subs }] = await Promise.all([
-      supabase.from("profiles").select("id, full_name, is_admin, user_label, user_badge_color").eq("id", user.id).maybeSingle(),
+      supabase.from("profiles").select("id, full_name, is_admin, user_label, user_badge_color, avatar_url, theme").eq("id", user.id).maybeSingle(),
       supabase.from("subscriptions").select("*").eq("user_id", user.id),
     ]);
     return {

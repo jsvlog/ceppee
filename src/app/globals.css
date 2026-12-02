@@ -217,6 +217,15 @@ body {
 /* Error state for a field that is bound to a form-level message (e.g. the
    confirm-password mismatch). A `border-red-*` utility alone would lose to the
    `.input-warm` border for the same layering reason. */
+.input-warm.is-readonly {
+  background: #f1f5ee;
+  color: #5c7863;
+  cursor: not-allowed;
+}
+html.dark .input-warm.is-readonly {
+  background: rgba(255, 255, 255, 0.03);
+  color: #9fb6a4;
+}
 .input-warm.is-invalid {
   border-color: #f87171;
   background: #fffafa;

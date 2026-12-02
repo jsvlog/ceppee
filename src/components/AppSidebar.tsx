@@ -7,6 +7,7 @@ import { createClient } from "@/lib/supabase/client";
 import LogoMark from "@/components/LogoMark";
 import ThemeToggle from "@/components/ThemeToggle";
 import UserBadgePill from "@/components/UserBadgePill";
+import UserAvatar from "@/components/UserAvatar";
 import type { RecentStudyChat, Subscription, Track } from "@/lib/types";
 
 export interface AppSidebarProps {
@@ -17,6 +18,7 @@ export interface AppSidebarProps {
     is_admin: boolean;
     user_label?: string | null;
     user_badge_color?: string | null;
+    avatar_url?: string | null;
   } | null;
   isAdmin: boolean;
   subs: Subscription[];
@@ -81,7 +83,6 @@ export default function AppSidebar({
     user.email?.split("@")[0] ||
     "Reviewer";
   const fullName = profile?.full_name?.trim() || user.email?.split("@")[0] || "Ka-Ceppee";
-  const initial = (fullName[0] || "K").toUpperCase();
 
   useEffect(() => {
     setMobileOpen(false);
@@ -517,9 +518,7 @@ export default function AppSidebar({
                 aria-label="Open profile menu"
                 className="flex h-10 w-10 items-center justify-center rounded-full transition hover:opacity-90"
               >
-                <span className="flex h-9 w-9 items-center justify-center rounded-full bg-gradient-to-br from-[#16a34a] to-[#ca8a04] text-sm font-black leading-none text-white shadow-sm">
-                  {initial}
-                </span>
+                <UserAvatar src={profile?.avatar_url} name={fullName} userId={user.id} size={36} />
               </button>
               <ThemeToggle />
             </div>
@@ -530,9 +529,7 @@ export default function AppSidebar({
                 onClick={() => setProfileMenuOpen((o) => !o)}
                 className="flex min-w-0 flex-1 items-center gap-2.5 rounded-xl p-1.5 text-left transition hover:bg-[#f6faf4]"
               >
-                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-[#16a34a] to-[#ca8a04] text-sm font-black text-white shadow-sm">
-                  {initial}
-                </span>
+                <UserAvatar src={profile?.avatar_url} name={fullName} userId={user.id} size={36} />
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center gap-1.5">
                     <span className="truncate text-xs font-extrabold text-[#16331f]">{fullName}</span>
@@ -576,6 +573,14 @@ export default function AppSidebar({
                 >
                   <span>🌱</span>
                   <span>My Study Desk</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleProfileNav("/account")}
+                  className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-xs font-bold text-[#3d5c44] hover:bg-[#f6faf4] hover:text-[#16331f]"
+                >
+                  <span>🖼️</span>
+                  <span>My account</span>
                 </button>
                 <button
                   type="button"

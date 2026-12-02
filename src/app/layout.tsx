@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import "./globals.css";
 import { THEME_SCRIPT } from "@/lib/theme";
+import ThemeSync from "@/components/ThemeSync";
 
 export const metadata: Metadata = {
   metadataBase: new URL("https://www.teacherceppee.com"),
@@ -35,6 +36,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         {/* Applies the saved theme before anything paints — without this the page
             flashes light for a frame on every load in dark mode. */}
         <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
+        <ThemeSync />
         {children}
       </body>
     </html>

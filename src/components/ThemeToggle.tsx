@@ -1,33 +1,34 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { THEME_STORAGE_KEY } from "@/lib/theme";
+import { applyTheme, currentTheme } from "@/lib/theme";
 
 /**
  * Sun/moon switch. The state lives on <html class="dark"> so server-rendered
- * markup and client components never disagree; localStorage remembers the
- * choice, and the first visit follows the OS setting (see THEME_SCRIPT).
+ * markup and client components never disagree; the choice is written to a
+ * domain-wide cookie + localStorage (applyTheme) and, quietly, to the account so
+ * the next device opens in the same mode.
  */
 export default function ThemeToggle({ className = "" }: { className?: string }) {
   const [dark, setDark] = useState(false);
   const [ready, setReady] = useState(false);
 
   useEffect(() => {
-    setDark(document.documentElement.classList.contains("dark"));
+    setDark(currentTheme() === "dark");
     setReady(true);
   }, []);
 
   function toggle() {
-    const next = !document.documentElement.classList.contains("dark");
-    const root = document.documentElement;
-    root.classList.toggle("dark", next);
-    root.style.colorScheme = next ? "dark" : "light";
-    try {
-      localStorage.setItem(THEME_STORAGE_KEY, next ? "dark" : "light");
-    } catch {
-      /* private mode — the class still applies for this page */
-    }
+    const next = currentTheme() !== "dark";
+    applyTheme(next);
     setDark(next);
+
+    // Best effort: signed-out visitors get a 401, which is fine.
+    void fetch("/api/profile/theme", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ theme: next ? "dark" : "light" }),
+    }).catch(() => {});
   }
 
   return (

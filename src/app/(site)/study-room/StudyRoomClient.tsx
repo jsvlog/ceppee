@@ -4,6 +4,7 @@ import { useState, useEffect, useRef, useMemo } from "react";
 import Link from "next/link";
 import UserBadgePill from "@/components/UserBadgePill";
 import LogoMark from "@/components/LogoMark";
+import UserAvatar from "@/components/UserAvatar";
 import type { StudyRoom, StudyRoomMessage } from "@/lib/types";
 
 export interface StudyRoomClientProps {
@@ -39,23 +40,6 @@ function formatDateHeading(iso: string): string {
   } catch {
     return "";
   }
-}
-
-const AVATAR_COLORS = [
-  "bg-[#16a34a] text-white",
-  "bg-[#ca8a04] text-white",
-  "bg-[#0369a1] text-white",
-  "bg-[#5b21b6] text-white",
-  "bg-[#b45309] text-white",
-  "bg-[#15803d] text-white",
-];
-
-function avatarClassFor(userId: string): string {
-  let hash = 0;
-  for (let i = 0; i < userId.length; i++) {
-    hash = (hash * 31 + userId.charCodeAt(i)) | 0;
-  }
-  return AVATAR_COLORS[Math.abs(hash) % AVATAR_COLORS.length];
 }
 
 export default function StudyRoomClient({
@@ -428,7 +412,6 @@ export default function StudyRoomClient({
                 const dateLabel = formatDateHeading(msg.created_at);
                 const prevDateLabel = prev ? formatDateHeading(prev.created_at) : null;
                 const showDate = dateLabel && dateLabel !== prevDateLabel;
-                const initialLetter = (msg.display_name[0] || "K").toUpperCase();
 
                 return (
                   <div key={msg.id}>
@@ -441,13 +424,13 @@ export default function StudyRoomClient({
                     )}
 
                     <div className="group flex items-start gap-3">
-                      <span
-                        className={`mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-xs font-black shadow-sm ${avatarClassFor(
-                          msg.user_id
-                        )}`}
-                      >
-                        {initialLetter}
-                      </span>
+                      <UserAvatar
+                        src={msg.avatar_url}
+                        name={msg.display_name}
+                        userId={msg.user_id}
+                        size={36}
+                        className="mt-0.5 shadow-sm"
+                      />
 
                       <div className="min-w-0 flex-1">
                         <div className="mb-1 flex flex-wrap items-center gap-2">
