@@ -26,11 +26,16 @@ student.
      the site):
      `https://shobpgxcopycrlrvgobh.supabase.co/auth/v1/callback`
 3. Copy the **Client ID** and **Client secret**.
-4. Supabase Dashboard → project `shobpgxcopycrlrvgobh` → *Authentication* →
-   *Providers* → **Google** → enable, paste both values, save.
+4. Turn the provider on — either
+   - Supabase Dashboard → project `shobpgxcopycrlrvgobh` → *Authentication* →
+     *Providers* → **Google** → enable, paste both values, save; or
+   - put the two values in `.env.local` and run
+     `node scripts/enable-google-oauth.mjs` (reads the Management API token this
+     machine already has, verifies the write, prints only the id's tail). Use
+     `node scripts/enable-google-oauth.mjs --off` to undo it.
 
-The client secret must never be committed: it lives only in the Google console
-and the Supabase provider settings, and the app never reads it.
+The client secret must never be committed: it lives only in the Google console,
+`.env.local` and the Supabase provider settings, and the app never reads it.
 
 ## What is already configured
 
