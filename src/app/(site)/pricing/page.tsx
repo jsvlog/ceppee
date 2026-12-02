@@ -57,6 +57,20 @@ export default async function PricingPage({
   // gateway to be configured: a track with items is a track you can buy.
   const payerName = profile?.full_name ?? "";
 
+  // A student who already sent a transfer should not pay twice — tell them here,
+  // where they would otherwise start a second order.
+  let pendingManual: { id: string; plan: string; amount: number; created_at: string }[] = [];
+  if (user) {
+    const { data } = await supabase
+      .from("payments")
+      .select("id, plan, amount, created_at")
+      .eq("user_id", user.id)
+      .eq("provider", "manual")
+      .eq("status", "pending")
+      .order("created_at", { ascending: false });
+    pendingManual = (data as typeof pendingManual | null) ?? [];
+  }
+
   const bankSize: Record<Track, number> = {
     LET: (letBank as BankStat[]).reduce((a, b) => a + b.total, 0),
     CSE: (cseBank as BankStat[]).reduce((a, b) => a + b.total, 0),
@@ -211,6 +225,37 @@ export default async function PricingPage({
             plans that fit it.
           </p>
         </div>
+
+        {/* ---- already paid? ---- */}
+        {pendingManual.length > 0 && (
+          <div className="mx-auto mb-8 max-w-2xl rounded-2xl border-2 border-[#fde68a] bg-[#fffbeb] p-4 text-center">
+            <p className="text-sm font-black text-[#92400e]">
+              🧾 You already sent a payment — we are checking it now.
+            </p>
+            <p className="mt-1 text-xs text-[#92400e]">
+              {pendingManual
+                .map(
+                  (p) =>
+                    `${money(p.amount / 100)} ${p.plan in PLANS ? PLANS[p.plan as keyof typeof PLANS].label : p.plan}`
+                )
+                .join(" · ")}{" "}
+              — sent{" "}
+              {new Date(pendingManual[0].created_at).toLocaleDateString("en-PH", {
+                month: "short",
+                day: "numeric",
+                hour: "numeric",
+                minute: "2-digit",
+              })}
+              . Your pass switches on by itself once it is approved, so there is no need to pay again.
+            </p>
+            <Link
+              href="/dashboard"
+              className="mt-2 inline-block text-xs font-bold text-[#92400e] underline decoration-2 underline-offset-2"
+            >
+              See the status in your dashboard →
+            </Link>
+          </div>
+        )}
 
         {/* ---- step 1: the exam ------------------------------------------- */}
         <p className="mb-3 text-center text-xs font-black uppercase tracking-widest text-[#94a896]">

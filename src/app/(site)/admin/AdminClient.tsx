@@ -85,25 +85,9 @@ export default function AdminClient({
     }
   };
 
-  const [reconcileMsg, setReconcileMsg] = useState<string | null>(null);
-  const reconcile = async () => {
-    setReconcileMsg("Checking…");
-    try {
-      const res = await fetch("/api/paymongo/reconcile", { method: "POST" });
-      const json = (await res.json()) as { checked?: number; results?: { outcome: string }[]; error?: string };
-      if (!res.ok) throw new Error(json.error || "failed");
-      const activated = (json.results ?? []).filter((r) => r.outcome === "activated").length;
-      setReconcileMsg(`Checked ${json.checked ?? 0} · activated ${activated}`);
-      router.refresh();
-    } catch (e) {
-      setReconcileMsg(e instanceof Error ? e.message : "failed");
-    }
-  };
-
   // Manual (GCash / bank) orders: the ones waiting for a human sit on top.
   const manualRows = onlinePayments.filter((p) => p.provider === "manual");
   const manualPending = manualRows.filter((p) => p.status === "pending");
-  const autoPayments = onlinePayments.filter((p) => p.provider !== "manual");
   // Legacy payment_requests queue — only a badge count remains.
   const legacyPayments = payments.filter((p) => p.status === "pending");
 
@@ -163,67 +147,6 @@ export default function AdminClient({
         <div className="space-y-8">
           <ManualQueue rows={manualRows} proofUrls={proofUrls} />
 
-          <section>
-            <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-              <h2 className="text-lg font-bold text-[#16331f]">
-                🌐 Card &amp; e-wallet orders ({autoPayments.length})
-              </h2>
-              <button
-                onClick={reconcile}
-                disabled={busy}
-                className="rounded-xl border border-[#d9e6d3] bg-white px-4 py-2 text-xs font-bold text-[#3d5c44] hover:border-[#d4af37] disabled:opacity-40"
-              >
-                {reconcileMsg || "Check pending payments"}
-              </button>
-            </div>
-            <div className="card divide-y divide-[#d9e6d3]">
-              {autoPayments.length === 0 && (
-                <div className="p-6 text-sm text-[#5c7863]">
-                  No card or e-wallet orders. Students pay by GCash or bank transfer now — those appear above.
-                </div>
-              )}
-              {autoPayments.map((p) => {
-                const amount = p.amount / 100;
-                return (
-                  <div key={p.id} className="flex flex-wrap items-center justify-between gap-3 p-4 text-sm">
-                    <div>
-                      <span className="font-semibold text-[#16331f]">{p.profile?.email || p.user_id.slice(0, 8)}</span>
-                      <span className={`ml-2 rounded-full px-2 py-0.5 text-xs font-bold ${trackPill(p.track)}`}>{p.track}</span>
-                      <span className="ml-2 rounded-full bg-[#f6faf4] px-2 py-0.5 text-xs font-semibold text-[#3d5c44]">
-                        {p.plan === "beed"
-                          ? "BEED ₱399"
-                          : p.plan === "bsed"
-                            ? "BSED ₱499"
-                            : p.plan === "csec"
-                              ? "CSE ₱499"
-                              : p.plan === "subject"
-                                ? "Subject ₱299"
-                                : p.plan === "season"
-                                  ? "Season ₱500"
-                                  : "Monthly ₱149"}
-                        {p.plan === "subject" && p.subject ? (
-                          <span className="block text-[11px] font-semibold text-[#5c7863]">{p.subject}</span>
-                        ) : null}
-                      </span>
-                      <div className="mt-1 text-xs text-[#5c7863]">
-                        {peso(amount)} · {p.payment_method || "—"} · {fmtDateTime(p.created_at)}
-                        {p.checkout_id ? ` · ${p.checkout_id.slice(0, 14)}…` : " · no checkout id"}
-                      </div>
-                      {p.granted_expires_at && (
-                        <div className="text-xs text-[#15803d]">
-                          ✓ Access until {fmtDate(p.granted_expires_at)} ({p.days_granted} days)
-                        </div>
-                      )}
-                      {p.failure_note && <div className="mt-1 text-xs text-[#991b1b]">{p.failure_note}</div>}
-                    </div>
-                    <span className={`badge badge-${p.status === "paid" ? "approved" : p.status === "pending" ? "pending" : "rejected"}`}>
-                      {p.status}
-                    </span>
-                  </div>
-                );
-              })}
-            </div>
-          </section>
         </div>
       )}
 
@@ -292,6 +215,7 @@ function ManualQueue({ rows, proofUrls }: { rows: OnlinePayment[]; proofUrls: Re
   const [busyId, setBusyId] = useState<string | null>(null);
   const [flash, setFlash] = useState<{ ok: boolean; text: string } | null>(null);
   const [rejecting, setRejecting] = useState<{ id: string; note: string } | null>(null);
+  const [undoing, setUndoing] = useState<OnlinePayment | null>(null);
 
   const pending = rows.filter((r) => r.status === "pending");
   const decided = rows.filter((r) => r.status !== "pending").slice(0, 20);
@@ -329,6 +253,25 @@ function ManualQueue({ rows, proofUrls }: { rows: OnlinePayment[]; proofUrls: Re
       router.refresh();
     } catch (e) {
       setFlash({ ok: false, text: e instanceof Error ? e.message : "Could not reject that payment." });
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const undo = async () => {
+    if (!undoing) return;
+    setBusyId(undoing.id);
+    setFlash(null);
+    try {
+      await postAdmin("undo_manual_payment", { payment_id: undoing.id });
+      setFlash({
+        ok: true,
+        text: "Approval undone — the pass it granted is revoked and the payment is back in the queue.",
+      });
+      setUndoing(null);
+      router.refresh();
+    } catch (e) {
+      setFlash({ ok: false, text: e instanceof Error ? e.message : "Could not undo that approval." });
     } finally {
       setBusyId(null);
     }
@@ -457,24 +400,79 @@ function ManualQueue({ rows, proofUrls }: { rows: OnlinePayment[]; proofUrls: Re
 
       {decided.length > 0 && (
         <div className="mt-6">
-          <h3 className="mb-2 text-sm font-bold text-[#3d5c44]">Recently decided</h3>
+          <div className="mb-2 flex flex-wrap items-baseline justify-between gap-2">
+            <h3 className="text-sm font-bold text-[#3d5c44]">Recently decided</h3>
+            <p className="text-[11px] text-[#94a896]">Clicked the wrong button? You can change it here.</p>
+          </div>
           <div className="card divide-y divide-[#d9e6d3]">
             {decided.map((p) => (
               <div key={p.id} className="flex flex-wrap items-center justify-between gap-2 p-3 text-sm">
-                <div>
+                <div className="min-w-0">
                   <span className="font-semibold text-[#16331f]">{p.payer_name || p.profile?.email || p.user_id.slice(0, 8)}</span>
                   <span className="ml-2 text-xs text-[#5c7863]">
                     {p.track} · {PLAN_TEXT[p.plan] ?? p.plan} · {peso(p.amount / 100)}
                   </span>
                   {p.failure_note && <div className="text-xs text-[#991b1b]">{p.failure_note}</div>}
                 </div>
-                <span className={`badge badge-${p.status === "paid" ? "approved" : "rejected"}`}>
-                  {p.status === "paid" ? "approved" : p.status}
-                </span>
+                <div className="flex items-center gap-2">
+                  <span className={`badge badge-${p.status === "paid" ? "approved" : "rejected"}`}>
+                    {p.status === "paid" ? "approved" : p.status === "cancelled" ? "rejected" : p.status}
+                  </span>
+                  {p.status === "cancelled" && (
+                    <button
+                      disabled={busyId !== null}
+                      onClick={() => void approve(p)}
+                      className="rounded-lg border border-[#16a34a] bg-[#f0fdf4] px-3 py-1.5 text-[11px] font-bold text-[#15803d] transition hover:bg-[#dcfce7] disabled:opacity-50"
+                    >
+                      {busyId === p.id ? "Working…" : "Approve instead"}
+                    </button>
+                  )}
+                  {p.status === "paid" && (
+                    <button
+                      disabled={busyId !== null}
+                      onClick={() => setUndoing(p)}
+                      className="rounded-lg border border-[#d9e6d3] bg-white px-3 py-1.5 text-[11px] font-bold text-[#5c7863] transition hover:border-[#d4af37] disabled:opacity-50"
+                    >
+                      Undo approval
+                    </button>
+                  )}
+                </div>
               </div>
             ))}
           </div>
         </div>
+      )}
+
+      {undoing && (
+        <Modal title="Undo this approval?" onClose={() => setUndoing(null)}>
+          <p className="mb-3 text-sm text-[#5c7863]">
+            The pass this payment granted is revoked right away and the payment goes back into the review queue,
+            so you can reject it or approve it again.
+          </p>
+          <p className="mb-3 rounded-xl bg-[#fffbeb] px-3 py-2 text-xs font-semibold text-[#b45309]">
+            If this payment was stacked on top of an earlier pass, the extra days it added cannot be taken back
+            automatically — adjust that student in Users &amp; Badges if the date matters.
+          </p>
+          <p className="mb-4 text-xs font-semibold text-[#16331f]">
+            {undoing.payer_name || undoing.profile?.email} · {PLAN_TEXT[undoing.plan] ?? undoing.plan} ·{" "}
+            {peso(undoing.amount / 100)}
+          </p>
+          <div className="flex gap-2">
+            <button
+              disabled={busyId !== null}
+              onClick={() => void undo()}
+              className="flex-1 rounded-xl bg-[#b45309] py-2.5 text-sm font-bold text-white disabled:opacity-50"
+            >
+              {busyId ? "Working…" : "Yes, undo the approval"}
+            </button>
+            <button
+              onClick={() => setUndoing(null)}
+              className="rounded-xl border border-[#d9e6d3] px-4 text-sm text-[#5c7863]"
+            >
+              Cancel
+            </button>
+          </div>
+        </Modal>
       )}
 
       {rejecting && (

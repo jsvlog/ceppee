@@ -59,7 +59,10 @@ export async function POST(request: NextRequest) {
         if (readError) throw readError;
         if (!row) throw new Error("Payment not found");
         if (row.provider !== "manual") throw new Error("This is not a manual payment");
-        if (row.status !== "pending") throw new Error(`Already ${row.status}`);
+        // A rejected order can be approved too: the admin may have clicked the
+        // wrong button, and re-sending the receipt should not be needed.
+        if (row.status === "paid") throw new Error("This payment is already approved");
+        if (row.status === "failed") throw new Error("This payment did not go through");
 
         // The same function an online purchase uses — scope, level, subject,
         // majorship, stacking and the exam-date cut-off all behave identically.
@@ -73,11 +76,67 @@ export async function POST(request: NextRequest) {
 
         await admin
           .from("payments")
-          .update({ reviewed_at: new Date().toISOString(), reviewed_by: user.id })
+          .update({ reviewed_at: new Date().toISOString(), reviewed_by: user.id, failure_note: null })
           .eq("id", row.id);
 
         const result = Array.isArray(granted) ? granted[0] : granted;
         return NextResponse.json({ ok: true, expires_at: result?.expires_at ?? null, days: result?.days ?? null });
+      }
+      case "undo_manual_payment": {
+        const { data: row, error: readError } = await admin
+          .from("payments")
+          .select("id, user_id, track, scope, level, subject, specialization, status, granted_expires_at, provider")
+          .eq("id", payload.payment_id)
+          .maybeSingle();
+        if (readError) throw readError;
+        if (!row) throw new Error("Payment not found");
+        if (row.provider !== "manual") throw new Error("This is not a manual payment");
+        if (row.status !== "paid") throw new Error(`Nothing to undo — this payment is ${row.status}`);
+
+        // Revoke exactly the pass this payment created: same track, scope, level,
+        // subject and majorship, and the same expiry activate_payment() wrote.
+        let q = admin
+          .from("subscriptions")
+          .select("id, expires_at")
+          .eq("user_id", row.user_id)
+          .eq("track", row.track)
+          .eq("scope", row.scope ?? "track");
+        q = row.level ? q.eq("level", row.level) : q.is("level", null);
+        q = row.subject ? q.eq("subject", row.subject) : q.is("subject", null);
+        q = row.specialization ? q.eq("specialization", row.specialization) : q.is("specialization", null);
+        const { data: subs, error: subError } = await q;
+        if (subError) throw subError;
+
+        const granted = row.granted_expires_at ? new Date(row.granted_expires_at).getTime() : null;
+        const match = (subs ?? []).find(
+          (s) => granted === null || Math.abs(new Date(s.expires_at).getTime() - granted) < 2000
+        );
+        if (!match) {
+          throw new Error(
+            "Could not find the exact pass this payment created — change it in Users & Badges instead."
+          );
+        }
+
+        const { error: revokeError } = await admin
+          .from("subscriptions")
+          .update({ status: "revoked", expires_at: new Date().toISOString() })
+          .eq("id", match.id);
+        if (revokeError) throw revokeError;
+
+        const { error: resetError } = await admin
+          .from("payments")
+          .update({
+            status: "pending",
+            granted_expires_at: null,
+            days_granted: null,
+            activated_at: null,
+            paid_at: null,
+            reviewed_at: null,
+            reviewed_by: null,
+          })
+          .eq("id", row.id);
+        if (resetError) throw resetError;
+        return NextResponse.json({ ok: true });
       }
       case "reject_manual_payment": {
         const note = String(payload.note ?? "").trim().slice(0, 400) || "Receipt could not be verified.";

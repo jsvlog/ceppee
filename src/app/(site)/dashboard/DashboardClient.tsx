@@ -57,6 +57,16 @@ export default function DashboardClient({
     day: "numeric",
   });
 
+  // A student who just sent a GCash transfer needs to see, at the top, that it is
+  // sitting with us — the payment history at the bottom of the page is too far to
+  // find and reads as "nothing happened".
+  const manualPayments = payments.filter((p) => p.provider === "manual");
+  const awaitingReview = manualPayments.filter((p) => p.status === "pending");
+  const turnedDown = manualPayments.filter((p) => p.status === "cancelled" && p.failure_note).slice(0, 1);
+  const planName = (p: OnlinePayment) =>
+    `${PLAN_LABEL[p.plan] ?? p.plan}${p.specialization ?? p.subject ? ` — ${p.specialization ?? p.subject}` : ""}`;
+  const shortRef = (p: OnlinePayment) => p.id.slice(0, 8).toUpperCase();
+
   return (
     <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6 lg:px-8">
       {/* Greeting Header (like LETPass study space reference) */}
@@ -77,6 +87,52 @@ export default function DashboardClient({
           </p>
         </div>
       </div>
+
+      {/* Payment status — the thing a student looks for right after paying */}
+      {awaitingReview.map((p) => (
+        <div key={p.id} className="mb-4 rounded-2xl border-2 border-[#fde68a] bg-[#fffbeb] p-5">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <p className="text-sm font-black text-[#92400e]">
+                🧾 Your {peso(p.amount / 100)} payment is with us — {planName(p)}
+              </p>
+              <p className="mt-1 text-xs text-[#92400e]">
+                Sent {fmtDateTime(p.created_at)} · Reference{" "}
+                <strong className="tracking-widest">{shortRef(p)}</strong>
+              </p>
+              <p className="mt-2 text-xs font-semibold text-[#b45309]">
+                We are checking the receipt now. Your pass switches on by itself the moment it is approved —
+                usually within a few hours. Nothing else to do.
+              </p>
+            </div>
+            <span className="rounded-full bg-[#fef9c3] px-3 py-1 text-[11px] font-black uppercase tracking-wide text-[#92400e]">
+              Under review
+            </span>
+          </div>
+        </div>
+      ))}
+
+      {turnedDown.map((p) => (
+        <div key={p.id} className="mb-4 rounded-2xl border-2 border-[#fecaca] bg-[#fee2e2] p-5">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <p className="text-sm font-black text-[#991b1b]">
+                ✕ Payment not accepted — {peso(p.amount / 100)} {planName(p)}
+              </p>
+              <p className="mt-1 text-xs text-[#991b1b]">
+                Sent {fmtDateTime(p.created_at)} · Reference <strong className="tracking-widest">{shortRef(p)}</strong>
+              </p>
+              <p className="mt-2 text-xs font-semibold text-[#991b1b]">Reason: {p.failure_note}</p>
+            </div>
+            <Link
+              href="/pricing"
+              className="rounded-xl bg-[#991b1b] px-4 py-2 text-xs font-bold text-white hover:bg-[#7f1d1d]"
+            >
+              Send it again →
+            </Link>
+          </div>
+        </div>
+      ))}
 
       {/* Main Two-Column Study Desk Grid */}
       <div className="mb-10 grid grid-cols-1 gap-6 lg:grid-cols-[1.55fr_1fr]">

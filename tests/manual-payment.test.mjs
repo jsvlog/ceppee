@@ -60,6 +60,25 @@ test("the admin queue renders the receipt through a signed URL", () => {
   assert.match(client, /Approve & unlock/);
 });
 
+test("the student sees the pending payment without hunting for it", () => {
+  const dash = read("src/app/(site)/dashboard/DashboardClient.tsx");
+  assert.match(dash, /payment is with us/);
+  assert.match(dash, /Under review/);
+  assert.match(dash, /Reason: \{p\.failure_note\}/);
+  const pricing = read("src/app/(site)/pricing/page.tsx");
+  assert.match(pricing, /You already sent a payment/);
+});
+
+test("an admin can change a decision after clicking the wrong button", () => {
+  const api = read("src/app/api/admin/route.ts");
+  assert.match(api, /case "undo_manual_payment"/);
+  assert.match(api, /status: "pending",\s*\n\s*granted_expires_at: null/);
+  const ui = read("src/app/(site)/admin/AdminClient.tsx");
+  assert.match(ui, /Approve instead/);
+  assert.match(ui, /Undo approval/);
+  assert.ok(!ui.includes("Card &amp; e-wallet orders"), "the gateway list is gone from the admin tab");
+});
+
 test("no page still promises a PayMongo checkout", () => {
   const pricing = read("src/app/(site)/pricing/page.tsx");
   const home = read("src/app/(site)/page.tsx");
