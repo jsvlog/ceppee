@@ -128,62 +128,110 @@ export default function AppSidebar({
     router.push(href);
   };
 
-  const studyItems: NavItem[] = [
-    {
-      href: "/dashboard",
-      label: "Dashboard",
-      sublabel: "Your study space",
-      icon: "🌱",
-      iconBg: "bg-[#dcfce7] text-[#15803d]",
-      match: (p) => p === "/dashboard",
-    },
+  // The drawer used to carry ONE "Flashcards", ONE "Subject Drills" and ONE
+  // "Retry Mistakes" link, all pointing at whichever exam happened to be active
+  // — so a LET deck looked like it might be CSE. Each exam now has its own
+  // labelled group, and Reading Materials sits under LET because the shelf is
+  // LET-only.
+  const dashboardItem: NavItem = {
+    href: "/dashboard",
+    label: "Dashboard",
+    sublabel: "Your study space",
+    icon: "🌱",
+    iconBg: "bg-[#dcfce7] text-[#15803d]",
+    match: (p) => p === "/dashboard",
+  };
+
+  const letItems: NavItem[] = [
     {
       href: "/review/let",
-      label: "LET Mock Boards",
+      label: "Mock Boards",
       sublabel: "Campaign sets & arena",
       icon: "🍎",
       iconBg: "bg-[#fef9c3] text-[#b45309]",
       match: (p) => p.startsWith("/review/let") || (p.startsWith("/exam") && defaultTrack === "LET"),
     },
     {
-      href: "/review/cse",
-      label: "CSE Mock Boards",
-      sublabel: "Civil service exams",
-      icon: "🏛️",
+      href: "/study/let/flashcards",
+      label: "Flashcards",
+      icon: "🃏",
+      iconBg: "bg-[#fef3c7] text-[#b45309]",
+      match: (p) => p.startsWith("/study/let/flashcards"),
+    },
+    {
+      href: "/study/let/drill",
+      label: "Subject Drills",
+      icon: "🎯",
       iconBg: "bg-[#dcfce7] text-[#15803d]",
-      match: (p) => p.startsWith("/review/cse"),
+      match: (p) => p.startsWith("/study/let/drill"),
+    },
+    {
+      href: "/study/let/mistakes",
+      label: "Retry Mistakes",
+      icon: "🔁",
+      iconBg: "bg-[#fee2e2] text-[#991b1b]",
+      match: (p) => p.startsWith("/study/let/mistakes"),
     },
     {
       href: "/read",
       label: "Reading Materials",
-      sublabel: "15 books · 3,801 sections",
+      sublabel: "LET notes · 15 books",
       icon: "📚",
       iconBg: "bg-[#e0f2fe] text-[#0369a1]",
       match: (p) => p.startsWith("/read"),
     },
+  ];
+
+  const cseItems: NavItem[] = [
     {
-      href: `/study/${trackSlug}/drill`,
+      href: "/review/cse",
+      label: "Mock Boards",
+      sublabel: "Civil service exams",
+      icon: "🏛️",
+      iconBg: "bg-[#dcfce7] text-[#15803d]",
+      match: (p) => p.startsWith("/review/cse") || (p.startsWith("/exam") && defaultTrack === "CSE"),
+    },
+    {
+      href: "/study/cse/flashcards",
+      label: "Flashcards",
+      icon: "🃏",
+      iconBg: "bg-[#dcfce7] text-[#15803d]",
+      match: (p) => p.startsWith("/study/cse/flashcards"),
+    },
+    {
+      href: "/study/cse/drill",
       label: "Subject Drills",
-      sublabel: "Instant explanations",
       icon: "🎯",
       iconBg: "bg-[#dcfce7] text-[#15803d]",
-      match: (p) => p.includes("/drill"),
+      match: (p) => p.startsWith("/study/cse/drill"),
     },
     {
-      href: `/study/${trackSlug}/flashcards`,
-      label: "Flashcards",
-      sublabel: "Daily active recall",
-      icon: "🃏",
-      iconBg: "bg-[#fef3c7] text-[#b45309]",
-      match: (p) => p.includes("/flashcards"),
-    },
-    {
-      href: `/study/${trackSlug}/mistakes`,
+      href: "/study/cse/mistakes",
       label: "Retry Mistakes",
-      sublabel: "Fix missed questions",
       icon: "🔁",
       iconBg: "bg-[#fee2e2] text-[#991b1b]",
-      match: (p) => p.includes("/mistakes"),
+      match: (p) => p.startsWith("/study/cse/mistakes"),
+    },
+  ];
+
+  const studyItems: NavItem[] = [dashboardItem, ...letItems, ...cseItems];
+
+  const examGroups = [
+    {
+      key: "LET" as const,
+      emoji: "🍎",
+      full: "Licensure Exam for Teachers",
+      href: "/review/let",
+      head: "border-[#f3e3b8] bg-[#fffdf5] text-[#92400e]",
+      items: letItems,
+    },
+    {
+      key: "CSE" as const,
+      emoji: "🏛️",
+      full: "Civil Service Exam",
+      href: "/review/cse",
+      head: "border-[#bfe3c8] bg-[#f0fdf4] text-[#15803d]",
+      items: cseItems,
     },
   ];
 
@@ -419,10 +467,29 @@ export default function AppSidebar({
                 <div className="mb-1.5 px-2 text-[11px] font-extrabold uppercase tracking-wider text-[#5c7863]">
                   Study
                 </div>
-                <div className="space-y-1 rounded-2xl border border-[#d9e6d3] bg-white p-1.5 shadow-sm">
-                  {studyItems.map((item) => renderNavItem(item, false))}
+                <div className="rounded-2xl border border-[#d9e6d3] bg-white p-1.5 shadow-sm">
+                  {renderNavItem(dashboardItem, false)}
                 </div>
               </div>
+
+              {examGroups.map((g) => (
+                <div key={g.key} className="mb-3">
+                  <Link
+                    href={g.href}
+                    className={`mb-1 flex items-center gap-2 rounded-xl border px-2.5 py-1.5 text-[11px] font-black uppercase tracking-wider transition hover:brightness-[0.98] ${g.head}`}
+                  >
+                    <span className="text-sm leading-none">{g.emoji}</span>
+                    <span>{g.key}</span>
+                    <span className="truncate text-[10px] font-semibold normal-case tracking-normal opacity-75">
+                      {g.full}
+                    </span>
+                  </Link>
+                  <div className="space-y-0.5 rounded-2xl border border-[#d9e6d3] bg-white p-1.5 shadow-sm">
+                    {g.items.map((item) => renderNavItem(item, false))}
+                  </div>
+                </div>
+              ))}
+
 
               <div>
                 <div className="mb-1.5 px-2 text-[11px] font-extrabold uppercase tracking-wider text-[#5c7863]">

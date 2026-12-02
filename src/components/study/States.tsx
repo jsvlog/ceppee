@@ -1,4 +1,6 @@
 import Link from "next/link";
+import ExamSwitch from "@/components/study/ExamSwitch";
+import type { Track } from "@/lib/types";
 
 export function LockedCard({
   title,
@@ -49,6 +51,18 @@ export function EmptyBank({ what, backHref, backLabel }: { what: string; backHre
   );
 }
 
-export function RunnerShell({ children }: { children: React.ReactNode }) {
-  return <div className="mx-auto max-w-4xl px-4 py-5 sm:px-6 lg:px-8">{children}</div>;
+export function RunnerShell({
+  children,
+  exam,
+}: {
+  children: React.ReactNode;
+  /** Puts the LET/CSE switch above the page — see ExamSwitch. */
+  exam?: { track: Track; page: "drill" | "flashcards" | "mistakes"; level: string; major?: string | null };
+}) {
+  return (
+    <div className="mx-auto max-w-4xl px-4 py-5 sm:px-6 lg:px-8">
+      {exam && <ExamSwitch track={exam.track} page={exam.page} level={exam.level} major={exam.major} />}
+      {children}
+    </div>
+  );
 }

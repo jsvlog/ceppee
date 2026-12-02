@@ -32,6 +32,8 @@ export default async function FlashcardsPage({
   if (!trackKey) notFound();
 
   const p = parseStudyParams(trackKey, sp, 30);
+  // Which exam is on screen, for the LET/CSE switch above the page.
+  const exam = { track: trackKey, page: "flashcards" as const, level: p.level, major: p.major };
   const backHref = `/review/${track}?level=${p.level}${p.major ? `&major=${encodeURIComponent(p.major)}` : ""}`;
 
   // Identity and bank stats in one wave instead of two serial round-trips.
@@ -56,7 +58,7 @@ export default async function FlashcardsPage({
 
   if (p.subjects.length === 0) {
     return (
-      <RunnerShell>
+      <RunnerShell exam={exam}>
         <DrillSetup
           mode="flashcards"
           track={trackKey}
@@ -71,7 +73,7 @@ export default async function FlashcardsPage({
 
   if (!subscribed) {
     return (
-      <RunnerShell>
+      <RunnerShell exam={exam}>
         <LockedCard
           title="Flashcards are for subscribers 🔒"
           msg={`A pass starts at ₱149 a month, or ₱299 for one subject until exam day.`}
@@ -85,7 +87,7 @@ export default async function FlashcardsPage({
 
   if (allowedSubjects.length === 0) {
     return (
-      <RunnerShell>
+      <RunnerShell exam={exam}>
         <LockedCard
           title="That paper is not in your pass 🔒"
           msg={`Your pass does not cover ${p.subjects.join(", ")}. Unlock a single subject for ₱299 until exam day, or take the complete package.`}
@@ -111,14 +113,14 @@ export default async function FlashcardsPage({
 
   if (cards.length === 0) {
     return (
-      <RunnerShell>
+      <RunnerShell exam={exam}>
         <EmptyBank what="flashcards for this selection" backHref={backHref} backLabel="Back to reviewer" />
       </RunnerShell>
     );
   }
 
   return (
-    <RunnerShell>
+    <RunnerShell exam={exam}>
       <StudyRunner
         kind="flashcards"
         track={trackKey}

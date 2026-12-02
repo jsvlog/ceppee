@@ -59,6 +59,15 @@ export default function DrillSetup({
       <h1 className="mb-1 text-2xl font-black text-[#16331f]">
         {mode === "flashcards" ? "🃏 Build your flashcard deck" : "🎯 Build your drill"}
       </h1>
+      <span
+        className={`mb-3 inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-black uppercase tracking-wide ${
+          track === "LET"
+            ? "border-[#d4af37] bg-[#fef9c3] text-[#92400e]"
+            : "border-[#16a34a] bg-[#dcfce7] text-[#15803d]"
+        }`}
+      >
+        {track === "LET" ? "🍎 LET · Licensure Exam for Teachers" : "🏛️ CSE · Civil Service Exam"}
+      </span>
       <p className="mb-6 text-sm text-[#5c7863]">
         {mode === "flashcards"
           ? "Flip through questions like cards. Items you mark “hindi ko” come back at the end."

@@ -33,13 +33,15 @@ export default async function MistakesPage({
   const { user, subs, isAdmin } = await getUserContext();
   const backHref = `/review/${track}`;
   const p = parseStudyParams(trackKey, sp, 20);
+  // Which exam is on screen, for the LET/CSE switch above the page.
+  const exam = { track: trackKey, page: "mistakes" as const, level: p.level, major: p.major };
 
   if (!user) redirect(`/login?next=${encodeURIComponent(backHref)}`);
 
   const subscribed = isAdmin || hasActiveSub(subs, trackKey);
   if (!subscribed) {
     return (
-      <RunnerShell>
+      <RunnerShell exam={exam}>
         <LockedCard
           title="Retry My Mistakes is for subscribers 🔒"
           msg={`A pass starts at ₱149 a month, or ₱299 for one subject until exam day.`}
@@ -62,7 +64,7 @@ export default async function MistakesPage({
 
   if (rows.length === 0) {
     return (
-      <RunnerShell>
+      <RunnerShell exam={exam}>
         <div className="card relative overflow-hidden p-8 text-center sm:p-10">
           <div className="mb-4 text-5xl">🎉</div>
           <h1 className="mb-2 text-2xl font-black text-[#16331f]">Walang mistakes to retry</h1>
@@ -88,7 +90,7 @@ export default async function MistakesPage({
   }
 
   return (
-    <RunnerShell>
+    <RunnerShell exam={exam}>
       <StudyRunner
         kind="drill"
         track={trackKey}

@@ -70,6 +70,14 @@ export default async function ReadShelf() {
       <div className="mb-10 max-w-2xl">
         <p className="mb-2 text-xs font-bold uppercase tracking-widest text-[#b45309]">Read</p>
         <h1 className="text-4xl font-black text-[#16331f] sm:text-5xl">Reading materials</h1>
+        <div className="mt-3 flex flex-wrap items-center gap-2">
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-[#d4af37] bg-[#fef9c3] px-2.5 py-1 text-[11px] font-black uppercase tracking-wide text-[#92400e]">
+            🍎 LET · Licensure Exam for Teachers
+          </span>
+          <span className="text-[11px] font-semibold text-[#8aa08f]">
+            CSE reading notes are not published yet — these books are for the LET.
+          </span>
+        </div>
         <p className="mt-3 text-[15px] leading-relaxed text-[#4a6553]">
           The long version of every subject: {totalSections.toLocaleString()} sections,
           {" "}{Math.round(totalWords / 1000).toLocaleString()}k words of review notes — about{" "}

@@ -32,6 +32,8 @@ export default async function DrillPage({
   if (!trackKey) notFound();
 
   const p = parseStudyParams(trackKey, sp);
+  // Which exam is on screen, for the LET/CSE switch above the page.
+  const exam = { track: trackKey, page: "drill" as const, level: p.level, major: p.major };
   const backHref = `/review/${track}?level=${p.level}${p.major ? `&major=${encodeURIComponent(p.major)}` : ""}`;
 
   // Identity and bank stats in one wave instead of two serial round-trips.
@@ -58,7 +60,7 @@ export default async function DrillPage({
   // No sections chosen yet -> build your drill
   if (p.subjects.length === 0) {
     return (
-      <RunnerShell>
+      <RunnerShell exam={exam}>
         <DrillSetup
           mode="drill"
           track={trackKey}
@@ -73,7 +75,7 @@ export default async function DrillPage({
 
   if (!subscribed) {
     return (
-      <RunnerShell>
+      <RunnerShell exam={exam}>
         <LockedCard
           title="Drills are for subscribers 🔒"
           msg={`A pass starts at ₱149 a month, or ₱299 for one subject until exam day.`}
@@ -87,7 +89,7 @@ export default async function DrillPage({
 
   if (allowedSubjects.length === 0) {
     return (
-      <RunnerShell>
+      <RunnerShell exam={exam}>
         <LockedCard
           title="That paper is not in your pass 🔒"
           msg={`Your pass does not cover ${p.subjects.join(", ")}. Unlock a single subject for ₱299 until exam day, or take the complete package.`}
@@ -122,7 +124,7 @@ export default async function DrillPage({
 
   if (questions.length === 0) {
     return (
-      <RunnerShell>
+      <RunnerShell exam={exam}>
         <EmptyBank what="questions for this selection" backHref={backHref} backLabel="Back to reviewer" />
       </RunnerShell>
     );
@@ -131,7 +133,7 @@ export default async function DrillPage({
   const minutes = p.timed ? timedMinutes(questions.length, trackKey) : 0;
 
   return (
-    <RunnerShell>
+    <RunnerShell exam={exam}>
       <StudyRunner
         kind={p.timed ? "mock" : "drill"}
         attemptKind="drill"

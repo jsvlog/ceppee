@@ -21,17 +21,39 @@ test("site layout renders AppSidebar drawer for signed-in users and Navbar only 
   assert.match(layout, /<Navbar user=\{null\} isAdmin=\{false\} \/>/);
 });
 
-test("left drawer organizes Mock Boards, Reading Materials, Drills, Flashcards, Study Room, and Leaderboard", () => {
+test("left drawer groups the tools under a labelled LET group and a CSE group", () => {
   const sidebar = read("src/components/AppSidebar.tsx");
-  assert.match(sidebar, /LET Mock Boards/);
-  assert.match(sidebar, /CSE Mock Boards/);
+  // two exam groups, each with its own links (no shared /study/${trackSlug} entry)
+  assert.match(sidebar, /const letItems: NavItem\[\]/);
+  assert.match(sidebar, /const cseItems: NavItem\[\]/);
+  assert.match(sidebar, /href: "\/study\/let\/flashcards"/);
+  assert.match(sidebar, /href: "\/study\/cse\/flashcards"/);
+  assert.match(sidebar, /href: "\/study\/let\/drill"/);
+  assert.match(sidebar, /href: "\/study\/cse\/mistakes"/);
+  assert.ok(!sidebar.includes("`/study/${trackSlug}/flashcards`"), "one shared flashcards link is the bug");
+  // the group headers name the exam in full
+  assert.match(sidebar, /Licensure Exam for Teachers/);
+  assert.match(sidebar, /Civil Service Exam/);
+  // Reading Materials belongs to LET (the shelf is LET-only)
+  assert.match(sidebar, /LET notes/);
   assert.match(sidebar, /Reading Materials/);
-  assert.match(sidebar, /Subject Drills/);
-  assert.match(sidebar, /Flashcards/);
-  assert.match(sidebar, /Retry Mistakes/);
   assert.match(sidebar, /Study Room/);
   assert.match(sidebar, /Leaderboard/);
   assert.match(sidebar, /study desk/);
+});
+
+test("the flashcard / drill / mistakes pages say which exam is on screen and can switch", () => {
+  const switcher = read("src/components/study/ExamSwitch.tsx");
+  assert.match(switcher, /Showing/);
+  assert.match(switcher, /only — /);
+  const states = read("src/components/study/States.tsx");
+  assert.match(states, /exam\?: \{ track: Track/);
+  for (const page of ["drill", "flashcards", "mistakes"]) {
+    const src = read(`src/app/(site)/study/[track]/${page}/page.tsx`);
+    assert.match(src, new RegExp(`page: "${page}" as const`), `${page} must pass its own page key`);
+    assert.ok(src.includes("<RunnerShell exam={exam}>"), `${page} must render the switch`);
+  }
+  assert.match(read("src/components/study/DrillSetup.tsx"), /Licensure Exam for Teachers/);
 });
 
 test("study room client renders channels list, chat feed, composer, and user badges", () => {
