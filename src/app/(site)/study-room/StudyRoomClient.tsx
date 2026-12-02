@@ -343,49 +343,6 @@ export default function StudyRoomClient({
             </div>
           )}
 
-          {/* Quick Study Shortcuts Sub-header */}
-          <div className="grid grid-cols-1 gap-2 border-b border-[#d9e6d3] bg-[#f6faf4] px-5 py-2.5 sm:grid-cols-2">
-            <Link
-              href={
-                activeRoom?.specialization
-                  ? `/review/let?level=secondary&major=${encodeURIComponent(activeRoom.specialization)}`
-                  : activeRoom?.track === "CSE"
-                    ? "/review/cse"
-                    : "/review/let"
-              }
-              className="flex items-center justify-between rounded-xl border border-[#d9e6d3] bg-white px-3.5 py-2 text-xs transition hover:border-[#16a34a]"
-            >
-              <div className="flex items-center gap-2.5 min-w-0">
-                <span className="text-base">⚔️</span>
-                <div className="min-w-0">
-                  <div className="truncate font-extrabold text-[#16331f]">Mock Board Sets</div>
-                  <div className="truncate text-[11px] text-[#5c7863]">
-                    {activeRoom?.specialization
-                      ? `Take ${activeRoom.specialization} 150-item sets`
-                      : "Timed & practice 150-item papers"}
-                  </div>
-                </div>
-              </div>
-              <span className="shrink-0 font-extrabold text-[#15803d]">Open →</span>
-            </Link>
-
-            <Link
-              href="/read"
-              className="flex items-center justify-between rounded-xl border border-[#d9e6d3] bg-white px-3.5 py-2 text-xs transition hover:border-[#ca8a04]"
-            >
-              <div className="flex items-center gap-2.5 min-w-0">
-                <span className="text-base">📚</span>
-                <div className="min-w-0">
-                  <div className="truncate font-extrabold text-[#16331f]">Reading Library</div>
-                  <div className="truncate text-[11px] text-[#5c7863]">
-                    Review full notes before your next drill
-                  </div>
-                </div>
-              </div>
-              <span className="shrink-0 font-extrabold text-[#b45309]">Read →</span>
-            </Link>
-          </div>
-
           {/* Chat Message Feed */}
           <div className="flex-1 space-y-4 overflow-y-auto p-5">
             {loadingRoom && messages.length === 0 ? (
