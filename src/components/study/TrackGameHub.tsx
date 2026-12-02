@@ -898,10 +898,6 @@ function CampaignNodeRow({
           <p className="mt-1 text-xs text-[#5c7863]">
             {s.live} live · 150 served · ⏱ {timedMinutes(150, track)} min · {passingPct}% to clear
           </p>
-          <p className="mt-0.5 text-[11px] text-[#94a896]">
-            Mix: {s.shape_easy} easy · {s.shape_medium_hard} medium · {s.shape_extremely_hard} hard ·{" "}
-            {s.shape_pedagogical} situational
-          </p>
         </div>
       </div>
 

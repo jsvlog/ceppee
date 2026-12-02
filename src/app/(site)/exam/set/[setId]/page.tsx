@@ -142,13 +142,12 @@ export default async function SetMockPage({
 
       <div className="mt-6 space-y-1 text-center text-xs text-[#94a896]">
         <p>
-          Composition: {s.shape_easy} easy · {s.shape_medium_hard} medium-hard · {s.shape_extremely_hard} extremely
-          hard · {s.shape_pedagogical} pedagogical
+          150 items, built to mirror the real {track} paper — full coverage of the subject, mixed difficulty, no
+          repeats.
         </p>
         {borrowed > 0 && (
           <p>
-            This set holds fewer than 150 items on its own — the remainder comes from other {s.subject} sets of the
-            same difficulty, so the paper is still 150.
+            This set is completed with items from other {s.subject} sets, so every paper is a full 150.
           </p>
         )}
       </div>
