@@ -6,7 +6,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import LogoMark from "@/components/LogoMark";
 import PasswordInput from "@/components/PasswordInput";
-import GoogleAuthButton from "@/components/GoogleAuthButton";
+import SocialAuthButton from "@/components/SocialAuthButton";
 import EmailConfirmationPanel from "@/components/EmailConfirmationPanel";
 
 const MIN_PASSWORD = 6;
@@ -37,10 +37,15 @@ function LoginInner() {
   useEffect(() => {
     const incoming = searchParams.get("error");
     if (!incoming) return;
+    const readable = incoming.replace(/\+/g, " ");
     setError(
       incoming === "auth-failed"
         ? "We couldn't finish that. Please try again."
-        : incoming.replace(/\+/g, " ")
+        : // Facebook hands back no email for phone-only or private accounts, and
+          // GoTrue's wording for it means nothing to a student.
+          /email/i.test(readable) && /provider|facebook/i.test(readable)
+          ? "Your Facebook account didn't share an email address with us. Add an email to Facebook, or sign in with Google / your email and password."
+          : readable
     );
   }, [searchParams]);
 
@@ -194,7 +199,20 @@ function LoginInner() {
             </div>
           )}
 
-          <GoogleAuthButton next={nextUrl} onError={setError} disabled={loading} />
+          <div className="space-y-2.5">
+            <SocialAuthButton
+              provider="google"
+              next={nextUrl}
+              onError={setError}
+              disabled={loading}
+            />
+            <SocialAuthButton
+              provider="facebook"
+              next={nextUrl}
+              onError={setError}
+              disabled={loading}
+            />
+          </div>
 
           <div className="my-6 flex items-center gap-3">
             <span className="h-px flex-1 bg-[#d9e6d3]" />

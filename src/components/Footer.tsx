@@ -52,6 +52,13 @@ export default function Footer() {
         </div>
 
         <div className="mt-10 border-t border-[#d9e6d3] pt-6 text-center text-xs text-[#94a896]">
+          <div className="mb-2 flex flex-wrap items-center justify-center gap-x-3 gap-y-1">
+            <Link href="/privacy" className="hover:text-[#16331f]">Privacy Policy</Link>
+            <span aria-hidden="true">·</span>
+            <Link href="/terms" className="hover:text-[#16331f]">Terms of Service</Link>
+            <span aria-hidden="true">·</span>
+            <Link href="/data-deletion" className="hover:text-[#16331f]">Delete my data</Link>
+          </div>
           © {new Date().getFullYear()} Teacher Ceppee Review · Made with ☀️ in the Philippines
         </div>
       </div>

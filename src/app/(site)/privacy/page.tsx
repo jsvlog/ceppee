@@ -155,8 +155,15 @@ export default function PrivacyPage() {
             Questions about this page? Message us at{" "}
             <a className="font-semibold text-[#15803d] underline" href={`mailto:${SUPPORT_EMAIL}`}>
               {SUPPORT_EMAIL}
-            </a>{" "}
-            · <Link href="/" className="underline hover:text-[#16331f]">Back to the homepage</Link>
+            </a>
+            <br />
+            <Link href="/terms" className="underline hover:text-[#16331f]">Terms of Service</Link>
+            {" · "}
+            <Link href="/data-deletion" className="underline hover:text-[#16331f]">
+              Delete my data
+            </Link>
+            {" · "}
+            <Link href="/" className="underline hover:text-[#16331f]">Back to the homepage</Link>
           </p>
         </div>
       </div>

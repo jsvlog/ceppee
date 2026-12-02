@@ -1,11 +1,49 @@
 # Sign in with Google
 
-The `/login` page offers **Continue with Google** (Supabase OAuth, PKCE) next to
-the email + password form. The button exists in code and is wired end to end, but
-it only works once the project has a Google OAuth client and the Supabase Google
-provider is switched on. Until then the button reports *"Google sign-in isn't
-switched on for this site yet"* instead of dumping Supabase's JSON error on the
-student.
+The `/login` page offers **Continue with Google** and **Continue with Facebook**
+(Supabase OAuth, PKCE) next to the email + password form. Both buttons are wired
+end to end by one component, `src/components/SocialAuthButton.tsx`; a provider
+that is not switched on says so in plain words instead of dumping Supabase's JSON
+error on the student.
+
+## Facebook (added 2026-12)
+
+Meta's checklist is longer than Google's because a Live app must declare more
+about itself. Everything below is free and needs **no App Review and no business
+verification**: `public_profile` and `email` are the two permissions any app may
+request without review.
+
+1. developers.facebook.com → *Create app* → use case **Authenticate and request
+   data from users with Facebook Login** → type *Consumer*.
+2. *App settings → Basic* — all of these are required before the app can go Live:
+   - App domains: `teacherceppee.com`
+   - Privacy Policy URL: `https://www.teacherceppee.com/privacy`
+   - Terms of Service URL: `https://www.teacherceppee.com/terms`
+   - User data deletion URL: `https://www.teacherceppee.com/data-deletion`
+   - App icon (1024×1024, no Facebook logos in it), Category *Education*,
+     App purpose, Contact email.
+3. Add the product **Facebook Login** → *Settings*: Valid OAuth Redirect URIs =
+   `https://shobpgxcopycrlrvgobh.supabase.co/auth/v1/callback`; enable Client OAuth
+   Login and Web OAuth Login.
+4. Copy **App ID** and **App Secret** (Basic settings) → Supabase → Authentication
+   → Providers → **Facebook** → enable, paste, save.
+5. Toggle the app from Development to **Live**, or only the app's admins/testers can
+   sign in.
+
+Two things that bite:
+
+- A Facebook account with no email (phone-only sign-up) returns no address, and
+  GoTrue fails the sign-up. `profiles.email` is nullable so nothing breaks in the
+  database; `/login` maps the message to "your Facebook account didn't share an
+  email address" and points at Google / email.
+- `?error=…` arrives on `/auth/callback` for both providers, so all provider
+  failures are explained there, not at the provider's own error page.
+
+## Google
+
+Google needs one OAuth client and the provider switched on. Until then the Google
+button reports *"Google sign-in isn't switched on for this site yet"* instead of
+showing Supabase's JSON error.
 
 ## One-time setup (owner, ~5 minutes)
 
