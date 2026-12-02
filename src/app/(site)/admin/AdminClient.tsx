@@ -2328,20 +2328,27 @@ function SettingsTab({
   run: (action: string, payload: Record<string, unknown>, okMsg: string) => Promise<void>;
 }) {
   const get = (k: string) => settings.find((s) => s.key === k)?.value || "";
-  // The seed rows from the first schema load are still what students would see.
-  const seeded = ["0917 000 0000", "0000-0000-00"].some(
-    (v) => get("gcash_number") === v || get("bank_account_number") === v
-  );
+  // A seeded placeholder is hidden from students (see getPaymentInstructions):
+  // printing "0917 000 0000" as a place to send money is worse than showing nothing.
+  const gcashPlaceholder = !get("gcash_number") || get("gcash_number") === "0917 000 0000";
+  const bankPlaceholder = !get("bank_account_number") || get("bank_account_number") === "0000-0000-00";
+  const seeded = gcashPlaceholder || bankPlaceholder;
   return (
     <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
       {seeded && (
         <div className="rounded-2xl border-2 border-[#fecaca] bg-[#fee2e2] p-5 lg:col-span-2">
           <p className="text-sm font-bold text-[#991b1b]">
-            ⚠️ The GCash / bank details below are still the placeholder values.
+            ⚠️{" "}
+            {gcashPlaceholder && bankPlaceholder
+              ? "Both the GCash and bank details are still placeholders."
+              : gcashPlaceholder
+                ? "The GCash details are still placeholders."
+                : "The bank details are still placeholders."}
           </p>
           <p className="mt-1 text-xs text-[#991b1b]">
-            Students see exactly what is typed here in the payment window — nothing is checked. Put the real GCash
-            number and bank account before telling anyone to pay, or the money goes nowhere.
+            A placeholder is hidden from the payment window — students only ever see a method you have actually
+            filled in. Type the real details (and upload the QR if you have one), or leave that block blank on
+            purpose.
           </p>
         </div>
       )}

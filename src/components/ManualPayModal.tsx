@@ -173,8 +173,10 @@ export default function ManualPayModal({
     }
   };
 
-  const hasGcash = Boolean(instructions.gcashNumber);
-  const hasBank = Boolean(instructions.bankAccountNumber || instructions.bankAccountName);
+  // Only a real account is shown; a seeded placeholder is hidden rather than
+  // printed as somewhere to send money.
+  const hasGcash = instructions.gcashReady;
+  const hasBank = instructions.bankReady;
 
   return (
     <div
@@ -251,6 +253,13 @@ export default function ManualPayModal({
               {instructions.missing && (
                 <p className="rounded-xl border border-amber-200 bg-[#fffbeb] px-3 py-2 text-xs font-semibold text-[#b45309]">
                   Our payment details are being finalised. Message us on Facebook before sending anything.
+                </p>
+              )}
+
+              {!hasGcash && !hasBank && (
+                <p className="rounded-xl bg-[#f6faf4] px-3 py-2 text-xs text-[#5c7863]">
+                  No account is open for online transfer yet — message us on Facebook and we will finish your
+                  enrolment by hand.
                 </p>
               )}
 

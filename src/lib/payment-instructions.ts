@@ -23,7 +23,11 @@ export interface PaymentInstructions {
   qrBankUrl: string | null;
   /** Free-text line shown above the form. */
   note: string;
-  /** True when GCash / bank details have never really been filled in. */
+  /** True when the GCash details are real (not the seeded placeholder). */
+  gcashReady: boolean;
+  /** True when the bank details are real (not the seeded placeholder). */
+  bankReady: boolean;
+  /** True when neither method can actually take money yet. */
   missing: boolean;
 }
 
@@ -48,6 +52,10 @@ export async function getPaymentInstructions(): Promise<PaymentInstructions> {
   const value = (k: string) => (map.get(k) ?? "").trim();
   const gcashNumber = value("gcash_number");
   const bankAccountNumber = value("bank_account_number");
+  // A seeded placeholder is not an account: showing "0917 000 0000" as a place
+  // to send money is worse than showing nothing at all.
+  const gcashReady = Boolean(gcashNumber) && !PLACEHOLDERS.has(gcashNumber);
+  const bankReady = Boolean(bankAccountNumber) && !PLACEHOLDERS.has(bankAccountNumber);
 
   return {
     gcashName: value("gcash_name"),
@@ -58,10 +66,9 @@ export async function getPaymentInstructions(): Promise<PaymentInstructions> {
     bankAccountNumber,
     qrBankUrl: value("pay_qr_bank") || null,
     note: value("payment_instructions"),
-    missing:
-      (!gcashNumber && !bankAccountNumber) ||
-      PLACEHOLDERS.has(gcashNumber) ||
-      PLACEHOLDERS.has(bankAccountNumber),
+    gcashReady,
+    bankReady,
+    missing: !gcashReady && !bankReady,
   };
 }
 
