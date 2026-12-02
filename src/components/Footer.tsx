@@ -44,6 +44,7 @@ export default function Footer() {
             <h4 className="mb-3 text-sm font-bold uppercase tracking-wider text-[#5c7863]">Support</h4>
             <ul className="space-y-2 text-sm text-[#3d5c44]">
               <li><Link href="/#faq" className="hover:text-[#16331f]">FAQ</Link></li>
+              <li><Link href="/privacy" className="hover:text-[#16331f]">Privacy Policy</Link></li>
               <li><a href="https://m.me/teacherceppee" target="_blank" rel="noopener noreferrer" className="hover:text-[#16331f]">Messenger</a></li>
               <li><Link href="/login" className="hover:text-[#16331f]">Log in</Link></li>
             </ul>

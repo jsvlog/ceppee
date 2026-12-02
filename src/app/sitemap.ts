@@ -10,5 +10,6 @@ export default function sitemap(): MetadataRoute.Sitemap {
     { url: `${BASE}/review/cse`, lastModified: now, changeFrequency: "weekly", priority: 0.8 },
     { url: `${BASE}/review/let`, lastModified: now, changeFrequency: "weekly", priority: 0.8 },
     { url: `${BASE}/coaches`, lastModified: now, changeFrequency: "monthly", priority: 0.6 },
+    { url: `${BASE}/privacy`, lastModified: now, changeFrequency: "yearly", priority: 0.3 },
   ];
 }

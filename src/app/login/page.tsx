@@ -220,7 +220,11 @@ function LoginInner() {
           </form>
 
           <p className="mt-6 text-center text-xs leading-relaxed text-[#94a896]">
-            By continuing, you agree to use Teacher Ceppee Review for your personal exam preparation.
+            By continuing, you agree to use Teacher Ceppee Review for your personal exam
+            preparation.{" "}
+            <Link href="/privacy" className="underline hover:text-[#3d5c44]">
+              Privacy Policy
+            </Link>
           </p>
         </div>
 
