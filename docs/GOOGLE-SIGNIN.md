@@ -8,10 +8,17 @@ error on the student.
 
 ## Facebook (added 2026-12)
 
-Meta's checklist is longer than Google's because a Live app must declare more
-about itself. Everything below is free and needs **no App Review and no business
-verification**: `public_profile` and `email` are the two permissions any app may
-request without review.
+Meta's checklist is longer than Google's, and since the use-case rework it is **not
+free of paperwork**: the Facebook Login use case marks `public_profile` (mandatory
+for every use case) as *"Verification required — this permission requires a verified
+Meta Business Account added to the app"*, and *"Ready for live mode"* only after
+App Review approval. Users without a role on the app get *"Feature Unavailable:
+Facebook Login is currently unavailable for this app"* until both are done. There is
+no standard-access shortcut left for `email` / `public_profile`.
+
+So the button is **hidden unless `NEXT_PUBLIC_FACEBOOK_LOGIN=on`** is set at build
+time (Vercel → Environment Variables, then redeploy). Everything below is the
+path for the day a verified Meta Business account exists.
 
 1. developers.facebook.com → *Create app* → use case **Authenticate and request
    data from users with Facebook Login** → type *Consumer*.

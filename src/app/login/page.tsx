@@ -10,6 +10,7 @@ import SocialAuthButton from "@/components/SocialAuthButton";
 import EmailConfirmationPanel from "@/components/EmailConfirmationPanel";
 
 const MIN_PASSWORD = 6;
+const FACEBOOK_LOGIN_ON = process.env.NEXT_PUBLIC_FACEBOOK_LOGIN === "on";
 
 function LoginInner() {
   const router = useRouter();
@@ -206,12 +207,18 @@ function LoginInner() {
               onError={setError}
               disabled={loading}
             />
-            <SocialAuthButton
-              provider="facebook"
-              next={nextUrl}
-              onError={setError}
-              disabled={loading}
-            />
+            {/* Meta will not let a Facebook Login app serve non-role users until the
+                business behind it is verified AND public_profile clears App Review.
+                The button stays in the code; it appears when NEXT_PUBLIC_FACEBOOK_LOGIN=on
+                is set at build time. */}
+            {FACEBOOK_LOGIN_ON && (
+              <SocialAuthButton
+                provider="facebook"
+                next={nextUrl}
+                onError={setError}
+                disabled={loading}
+              />
+            )}
           </div>
 
           <div className="my-6 flex items-center gap-3">
