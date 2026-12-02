@@ -7,6 +7,7 @@ import { createClient } from "@/lib/supabase/client";
 import LogoMark from "@/components/LogoMark";
 import PasswordInput from "@/components/PasswordInput";
 import GoogleAuthButton from "@/components/GoogleAuthButton";
+import EmailConfirmationPanel from "@/components/EmailConfirmationPanel";
 
 const MIN_PASSWORD = 6;
 
@@ -21,6 +22,11 @@ function LoginInner() {
   const [error, setError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  // Set when a confirmation mail is waiting: the form is replaced by a panel that
+  // explains the step and can send the mail again.
+  const [awaiting, setAwaiting] = useState<{ email: string; reason: "signup" | "login" } | null>(
+    null
+  );
 
   useEffect(() => {
     if (searchParams.get("mode") === "signup") setMode("signup");
@@ -51,6 +57,7 @@ function LoginInner() {
     setError(null);
     setMessage(null);
     setConfirmPassword("");
+    setAwaiting(null);
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -77,18 +84,37 @@ function LoginInner() {
           },
         });
         if (signUpError) {
-          setError(signUpError.message);
+          // When confirmation is on but the mail server refuses the address,
+          // GoTrue fails the WHOLE signup and says `Email address "…" is invalid`,
+          // which reads as if the student typed their own address wrong.
+          setError(
+            /is invalid|not authorized|rate limit|error sending|email_address/i.test(
+              signUpError.message
+            )
+              ? "We couldn't send the confirmation email just now. Try again in a few minutes, or continue with Google instead."
+              : signUpError.message
+          );
         } else if (data.session) {
-          // Email confirmation disabled - auto signed in
+          // Email confirmation is disabled on the project - auto signed in
           router.push(nextUrl);
           router.refresh();
+        } else if (data.user && data.user.identities && data.user.identities.length === 0) {
+          // Supabase answers 200 for an address that already has an account and
+          // says nothing else, so this is the only signal that nothing was sent.
+          setError("That email already has an account. Log in instead, or reset the password.");
         } else {
-          setMessage("✅ Account created! Check your email for the confirmation link, then log in.");
+          setAwaiting({ email, reason: "signup" });
         }
       } else {
         const { error: signInError } = await supabase.auth.signInWithPassword({ email, password });
         if (signInError) {
-          setError(signInError.message);
+          // The account exists but the confirmation link was never opened: offer
+          // the resend panel instead of a dead-end "Email not confirmed" line.
+          if (/email not confirmed|not confirmed/i.test(signInError.message)) {
+            setAwaiting({ email, reason: "login" });
+          } else {
+            setError(signInError.message);
+          }
         } else {
           router.push(nextUrl);
           router.refresh();
@@ -133,6 +159,21 @@ function LoginInner() {
             </button>
           </div>
 
+          {awaiting ? (
+            <EmailConfirmationPanel
+              email={awaiting.email}
+              next={nextUrl}
+              reason={awaiting.reason}
+              onBack={() => {
+                setAwaiting(null);
+                setError(null);
+                setMessage(null);
+                setPassword("");
+                setConfirmPassword("");
+              }}
+            />
+          ) : (
+            <>
           <h1 className="mb-1 text-xl font-bold text-[#16331f]">
             {mode === "login" ? "Welcome back!" : "Create your account"}
           </h1>
@@ -226,6 +267,8 @@ function LoginInner() {
               Privacy Policy
             </Link>
           </p>
+            </>
+          )}
         </div>
 
         <p className="mt-6 text-center text-sm text-[#5c7863]">
