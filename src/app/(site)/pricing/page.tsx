@@ -103,10 +103,12 @@ export default async function PricingPage({
   const completeUntil = accessUntil(subs, { track, level });
   const examLabel = prettyDate(examDates[`exam_date_${track}`]);
 
-  // subjects / categories, with how much sits in each
+  // subjects / categories, with how much sits in each. "Mock Test" is not a
+  // paper anyone sits — it is the campaign's full-paper set — so it is never
+  // sold as a ₱299 category.
   const subjectTotals = new Map<string, number>();
   for (const row of bank[track]) {
-    if (!row.subject) continue;
+    if (!row.subject || row.subject === "Mock Test") continue;
     subjectTotals.set(row.subject, (subjectTotals.get(row.subject) ?? 0) + row.total);
   }
   // "Specialization" is not one paper: each majorship is its own ₱299 purchase,

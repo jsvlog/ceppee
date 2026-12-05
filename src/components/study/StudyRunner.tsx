@@ -2,13 +2,22 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
+import Image from "next/image";
 import { createClient } from "@/lib/supabase/client";
 import { fmtDuration } from "@/lib/format";
 import { subjectIcon } from "@/lib/exam";
 import { comboMultiplier, starsFor } from "@/lib/game";
 import type { BankQuestion, GradedAnswer, Level, PracticeQuestion, Track } from "@/lib/types";
 
-const LETTERS = ["A", "B", "C", "D"] as const;
+const LETTERS = ["A", "B", "C", "D", "E"] as const;
+
+/**
+ * CSE items carry five options; LET items carry four and leave choice_e empty,
+ * so the runner must not paint an empty E row on a LET paper.
+ */
+function lettersOf(q: { choice_e?: string | null }) {
+  return q.choice_e ? LETTERS : LETTERS.slice(0, 4);
+}
 
 type RunnerQuestion = BankQuestion | PracticeQuestion;
 
@@ -326,8 +335,12 @@ export default function StudyRunner(props: StudyRunnerProps) {
               </div>
               <h2 className="mb-6 text-lg font-black leading-relaxed text-[#16331f]">{card.question_text}</h2>
 
+              {card.image_url && (
+                <Image src={card.image_url} alt={card.image_alt ?? "Figure for this item"} width={900} height={520} sizes="(max-width: 768px) 100vw, 720px" className="mb-5 h-auto w-full rounded-2xl border border-[#e6efe1] bg-white" unoptimized />
+              )}
+
               <div className="space-y-2.5">
-                {LETTERS.map((c) => (
+                {lettersOf(card).map((c) => (
                   <div
                     key={c}
                     className="flex items-start gap-3 rounded-2xl border-2 border-[#d9e6d3] bg-white px-4 py-3 text-sm text-[#3d5c44]"
@@ -574,7 +587,7 @@ export default function StudyRunner(props: StudyRunnerProps) {
                 </p>
               )}
               <div className="space-y-1.5 text-sm">
-                {LETTERS.map((c) => {
+                {lettersOf(g).map((c) => {
                   const isCorrect = g.correct_choice === c;
                   const isChosen = g.chosen === c;
                   const text = g[`choice_${c.toLowerCase()}` as "choice_a"];
@@ -719,8 +732,20 @@ export default function StudyRunner(props: StudyRunnerProps) {
           {current + 1}. {q.question_text}
         </h2>
 
+        {q.image_url && (
+          <Image
+            src={q.image_url}
+            alt={q.image_alt ?? "Figure for this item"}
+            width={1000}
+            height={560}
+            sizes="(max-width: 768px) 100vw, 760px"
+            className="mb-4 h-auto w-full rounded-2xl border border-[#e6efe1] bg-white"
+            unoptimized
+          />
+        )}
+
         <div className="space-y-2">
-          {LETTERS.map((c) => {
+          {lettersOf(q).map((c) => {
             const selected = chosen === c;
             const showCorrect = !isMock && answeredThis && key?.correct_choice === c;
             const showWrong = !isMock && answeredThis && selected && key && key.correct_choice !== c;

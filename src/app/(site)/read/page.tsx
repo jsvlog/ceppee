@@ -7,13 +7,14 @@ export const dynamic = "force-dynamic";
 export const metadata: Metadata = {
   title: "Reading Materials",
   description:
-    "Review notes for every LET subject — Gen Ed, Prof Ed and all majorship areas — written to be read, not skimmed.",
+    "Review notes for the Civil Service Exam and the LET — General Information, Verbal, Numerical, Analytical, Clerical, Gen Ed, Prof Ed and every majorship — written to be read, not skimmed.",
 };
 
 type ShelfBook = {
   id: string;
   title: string;
   slug: string;
+  track: "CSE" | "LET";
   subject: string;
   specialization: string | null;
   level: string;
@@ -26,24 +27,62 @@ type ShelfBook = {
   completed: number;
 };
 
-const GROUPS: { key: string; label: string; blurb: string; match: (b: ShelfBook) => boolean }[] = [
+const GROUPS: { key: string; track: "CSE" | "LET"; label: string; blurb: string; match: (b: ShelfBook) => boolean }[] = [
   {
     key: "gen",
+    track: "LET",
     label: "General Education",
     blurb: "The 10 Gen Ed areas: communication, Filipino, history, Rizal, science, math and more.",
-    match: (b) => b.subject === "General Education",
+    match: (b) => b.track === "LET" && b.subject === "General Education",
   },
   {
     key: "prof",
+    track: "LET",
     label: "Professional Education",
     blurb: "The teaching side of the exam: foundations, assessment, curriculum, classroom management.",
-    match: (b) => b.subject === "Professional Education",
+    match: (b) => b.track === "LET" && b.subject === "Professional Education",
   },
   {
     key: "major",
+    track: "LET",
     label: "Majorship",
     blurb: "Your specialization paper — pick the one you filed for.",
-    match: (b) => b.specialization !== null,
+    match: (b) => b.track === "LET" && b.specialization !== null,
+  },
+  {
+    key: "cse-gi",
+    track: "CSE",
+    label: "General Information",
+    blurb: "1987 Constitution, RA 6713, peace and human rights, environment and current events.",
+    match: (b) => b.track === "CSE" && b.subject === "General Information",
+  },
+  {
+    key: "cse-verbal",
+    track: "CSE",
+    label: "Verbal Ability",
+    blurb: "English and Filipino: vocabulary, grammar, paragraph and reading comprehension.",
+    match: (b) => b.track === "CSE" && b.subject === "Verbal Ability",
+  },
+  {
+    key: "cse-num",
+    track: "CSE",
+    label: "Numerical Ability",
+    blurb: "Arithmetic, fractions, percentages, ratios, data interpretation — no calculator.",
+    match: (b) => b.track === "CSE" && b.subject === "Numerical Ability",
+  },
+  {
+    key: "cse-ana",
+    track: "CSE",
+    label: "Analytical Ability",
+    blurb: "Word analogy, logic, assumptions and conclusions, data interpretation. Professional paper.",
+    match: (b) => b.track === "CSE" && b.subject === "Analytical Ability",
+  },
+  {
+    key: "cse-cler",
+    track: "CSE",
+    label: "Clerical Ability",
+    blurb: "Filing, coding and spelling — the section that decides most Sub-Professional results.",
+    match: (b) => b.track === "CSE" && b.subject === "Clerical Ability",
   },
 ];
 
@@ -55,10 +94,15 @@ function bookMeta(b: ShelfBook) {
 export default async function ReadShelf() {
   const supabase = await createClient();
   const { user, subs, isAdmin } = await getUserContext();
-  const subscribed = isAdmin || hasActiveSub(subs, "LET");
+  const subscribed = isAdmin || hasActiveSub(subs, "LET") || hasActiveSub(subs, "CSE");
 
   const { data } = await supabase.rpc("reading_shelf");
-  const books = (data ?? []) as ShelfBook[];
+  // `track` arrives with supabase/cse-bank.sql; older rows/DBs fall back to the
+  // slug prefix so the shelf never goes blank mid-migration.
+  const books = ((data ?? []) as ShelfBook[]).map((b) => ({
+    ...b,
+    track: b.track ?? (b.slug.startsWith("cse-") ? "CSE" : "LET"),
+  }));
   const totalSections = books.reduce((n, b) => n + b.section_count, 0);
   const totalWords = books.reduce((n, b) => n + b.word_count, 0);
 
@@ -74,8 +118,11 @@ export default async function ReadShelf() {
           <span className="inline-flex items-center gap-1.5 rounded-full border border-[#d4af37] bg-[#fef9c3] px-2.5 py-1 text-[11px] font-black uppercase tracking-wide text-[#92400e]">
             🍎 LET · Licensure Exam for Teachers
           </span>
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-[#16a34a] bg-[#dcfce7] px-2.5 py-1 text-[11px] font-black uppercase tracking-wide text-[#15803d]">
+            🏛️ CSE · Civil Service Exam
+          </span>
           <span className="text-[11px] font-semibold text-[#8aa08f]">
-            CSE reading notes are not published yet — these books are for the LET.
+            Each exam&apos;s pass unlocks its own books.
           </span>
         </div>
         <p className="mt-3 text-[15px] leading-relaxed text-[#4a6553]">
@@ -114,11 +161,18 @@ export default async function ReadShelf() {
         <p className="text-sm text-[#5c7863]">The library is being loaded — check back in a moment.</p>
       )}
 
-      {GROUPS.map((g) => {
+      {GROUPS.map((g, gi) => {
         const list = books.filter(g.match);
         if (!list.length) return null;
+        const firstOfTrack = gi === 0 || GROUPS[gi - 1].track !== g.track;
         return (
-          <section key={g.key} className="mb-12">
+          <div key={g.key}>
+          {firstOfTrack && (
+            <h2 className="mb-4 mt-2 text-xs font-black uppercase tracking-widest text-[#94a896]">
+              {g.track === "CSE" ? "🏛️ Civil Service Exam" : "🍎 Licensure Exam for Teachers"}
+            </h2>
+          )}
+          <section className="mb-12">
             <div className="mb-4 flex items-baseline justify-between">
               <h2 className="text-xl font-black text-[#16331f]">{g.label}</h2>
               <span className="text-xs font-semibold uppercase tracking-wide text-[#8aa08f]">
@@ -168,6 +222,7 @@ export default async function ReadShelf() {
               })}
             </div>
           </section>
+          </div>
         );
       })}
     </div>

@@ -75,6 +75,7 @@ export default function TrackGameHub(props: TrackGameHubProps) {
   } = props;
 
   const isLET = trackKey === "LET";
+  const isCSE = !isLET;
   const passingPct = passingPctFor(trackKey);
   const levelOptions = levelsFor(trackKey);
 
@@ -169,6 +170,13 @@ export default function TrackGameHub(props: TrackGameHubProps) {
     [setsFor, activeSubject, levelKey, major]
   );
 
+  // CSE picks no paper: the Mock Test folder already IS the campaign, one full
+  // paper per file, so the map lists the mocks themselves.
+  const mockSets = useMemo(
+    () => allSets.filter((s) => (s.level === "both" || s.level === levelKey) && s.subject === "Mock Test"),
+    [allSets, levelKey]
+  );
+
   // Everything the current division + majorship unlocks, across all subjects —
   // what the "Now viewing" summary describes.
   const selectionSets = useMemo(
@@ -182,8 +190,13 @@ export default function TrackGameHub(props: TrackGameHubProps) {
   );
 
   const regions = useMemo(
-    () => buildCampaignRegions(visibleSets, attempts, { passingPct, subscribed, regionSize: 5 }),
-    [visibleSets, attempts, passingPct, subscribed]
+    () =>
+      buildCampaignRegions(isCSE ? mockSets : visibleSets, attempts, {
+        passingPct,
+        subscribed,
+        regionSize: 5,
+      }),
+    [isCSE, mockSets, visibleSets, attempts, passingPct, subscribed]
   );
 
   // Follow the active region when the student switches subject / majorship.
@@ -231,7 +244,7 @@ export default function TrackGameHub(props: TrackGameHubProps) {
     : "from-[#14532d] via-[#15803d] to-[#ca8a04]";
 
   const TABS: { id: HubTab; icon: string; label: string; badge: string }[] = [
-    { id: "campaign", icon: "🗺️", label: "Campaign Map", badge: isLET ? `${visibleSets.length} sets` : `${mocks.length} mock${mocks.length === 1 ? "" : "s"}` },
+    { id: "campaign", icon: "🗺️", label: "Campaign Map", badge: isLET ? `${visibleSets.length} sets` : `${mockSets.length} mock${mockSets.length === 1 ? "" : "s"}` },
     { id: "arena", icon: "⚡", label: "Quick Arena", badge: "Drills" },
   ];
 
@@ -428,8 +441,8 @@ export default function TrackGameHub(props: TrackGameHubProps) {
               <span className="text-[11px] font-semibold text-[#5c7863]">
                 {isLET
                   ? `${selectionSets.length} papers · ${selectionSets.reduce((n, s) => n + s.live, 0).toLocaleString()} items`
-                  : `${mocks.length} mock ${mocks.length === 1 ? "exam" : "exams"} · ${mocks
-                      .reduce((n, e) => n + e.question_count, 0)
+                  : `${mockSets.length} mock ${mockSets.length === 1 ? "paper" : "papers"} · ${mockSets
+                      .reduce((n, s) => n + s.live, 0)
                       .toLocaleString()} items`}
               </span>
             </div>
@@ -473,19 +486,24 @@ export default function TrackGameHub(props: TrackGameHubProps) {
           <div className="mb-3 flex flex-wrap items-end justify-between gap-2">
             <div>
               <h2 className="text-xs font-extrabold uppercase tracking-wider text-[#5c7863]">
-                {isLET ? "Pick a subject campaign" : "Pick a paper"}
+                {isLET ? "Pick a subject campaign" : "Mock test campaign"}
               </h2>
               <p className="mt-1 text-xs font-semibold text-[#94a896]">
-                👆 Tap a card — the map below switches to that subject.
+                {isLET
+                  ? "👆 Tap a card — the map below switches to that subject."
+                  : "Every mock is a full paper in exam order — clear one to unlock the next."}
               </p>
             </div>
             <span className="text-xs font-bold text-[#5c7863]">
               {isLET
                 ? `${allSets.length} papers across all subjects`
-                : `${mocks.length} mock ${mocks.length === 1 ? "exam" : "exams"} available`}
+                : `${mockSets.length} mock ${mockSets.length === 1 ? "paper" : "papers"} · ${mockSets
+                    .reduce((n, s) => n + s.live, 0)
+                    .toLocaleString()} items`}
             </span>
           </div>
 
+          {!isCSE && (
           <div
             role="radiogroup"
             aria-label={isLET ? "Choose a subject campaign" : "Choose a paper"}
@@ -564,6 +582,7 @@ export default function TrackGameHub(props: TrackGameHubProps) {
               );
             })}
           </div>
+          )}
 
           {/* Specialization without a majorship: offer the majors as buttons. */}
           {activeSubject === "Specialization" && !major && (

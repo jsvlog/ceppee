@@ -132,6 +132,11 @@ export interface BankQuestion {
   choice_b: string;
   choice_c: string;
   choice_d: string;
+  /** CSE items are five-option; LET items leave this null. */
+  choice_e?: string | null;
+  /** Figure items (CSE abstract reasoning) carry their picture here. */
+  image_url?: string | null;
+  image_alt?: string | null;
   subject: string | null;
   subtopic: string | null;
 }
@@ -144,7 +149,10 @@ export interface PracticeQuestion {
   choice_b: string;
   choice_c: string;
   choice_d: string;
-  correct_choice: "A" | "B" | "C" | "D";
+  choice_e?: string | null;
+  image_url?: string | null;
+  image_alt?: string | null;
+  correct_choice: "A" | "B" | "C" | "D" | "E";
   explanation: string | null;
   subject: string | null;
   subtopic: string | null;
@@ -154,7 +162,7 @@ export interface PracticeQuestion {
 export interface GradedAnswer {
   question_id: string;
   chosen: string | null;
-  correct_choice: "A" | "B" | "C" | "D";
+  correct_choice: "A" | "B" | "C" | "D" | "E";
   explanation: string | null;
   ok: boolean;
   subject: string | null;
@@ -164,6 +172,9 @@ export interface GradedAnswer {
   choice_b: string;
   choice_c: string;
   choice_d: string;
+  choice_e?: string | null;
+  image_url?: string | null;
+  image_alt?: string | null;
 }
 
 export interface BankStat {
