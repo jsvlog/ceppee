@@ -663,6 +663,7 @@ export default function TrackGameHub(props: TrackGameHubProps) {
                               gateHref={gateHref}
                               primaryBtn={primaryBtn}
                               passingPct={passingPct}
+                              displayNo={isCSE ? mockSets.findIndex((m) => m.id === node.set.id) + 1 : undefined}
                             />
                             {idx < region.nodes.length - 1 && (
                               <div className="ml-6 h-6 border-l-2 border-dashed border-[#16a34a]/40 pl-0">
@@ -875,12 +876,14 @@ function CampaignNodeRow({
   gateHref,
   primaryBtn,
   passingPct,
+  displayNo,
 }: {
   node: CampaignNode;
   track: Track;
   gateHref: string;
   primaryBtn: string;
   passingPct: number;
+  displayNo?: number;
 }) {
   const { set: s, state, bestPct, attemptsCount, stars } = node;
   const isCurrent = state === "current";
@@ -907,12 +910,12 @@ function CampaignNodeRow({
           }`}
         >
           <span className="text-base leading-none">{isDone ? "✅" : isCurrent ? "🎯" : isLocked ? "🔒" : "⚔️"}</span>
-          <span className="mt-0.5 text-[10px]">#{s.set_no}</span>
+          <span className="mt-0.5 text-[10px]">#{displayNo ?? s.set_no}</span>
         </div>
 
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="text-base font-black text-[#16331f]">Set {s.set_no}</span>
+            <span className="text-base font-black text-[#16331f]">Set {displayNo ?? s.set_no}</span>
             {isCurrent && (
               <span className="rounded-full bg-[#ca8a04] px-2.5 py-0.5 text-[10px] font-black uppercase text-white">
                 current mission
