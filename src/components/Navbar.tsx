@@ -42,14 +42,14 @@ export default function Navbar({ user, isAdmin }: { user: { email?: string } | n
 
   const desktopLinks = (
     <>
-      <Link href={trackLink("CSE")} className={linkCls(trackLink("CSE"))}>
-        CSE Review
-      </Link>
       <Link href={trackLink("LET")} className={linkCls(trackLink("LET"))}>
         LET Review
       </Link>
+      <Link href={trackLink("CSE")} className={linkCls(trackLink("CSE"))}>
+        CSE Review
+      </Link>
       <Link href="/read" className={linkCls("/read")}>
-        Read
+        Reading Materials
       </Link>
       {user && (
         <Link href="/leaderboard" className={linkCls("/leaderboard")}>

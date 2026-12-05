@@ -68,6 +68,15 @@ test("LET card: ₱399 and ₱499 both visible, same class", () => {
   assert.match(src, /₱499[\s\S]{0,120}BSED complete/);
 });
 
+test("nav: LET Review before CSE Review, and 'Reading Materials' not 'Read'", () => {
+  const nav = read("src/components/Navbar.tsx");
+  const letIdx = nav.indexOf("LET Review");
+  const cseIdx = nav.indexOf("CSE Review");
+  assert.ok(letIdx > -1 && cseIdx > -1, "both review links must exist");
+  assert.ok(letIdx < cseIdx, "LET Review is the first link");
+  assert.match(nav, />\s*Reading Materials\s*</);
+});
+
 test("testimonials subtitle: 'helped them pass their exams'", () => {
   const t = read("src/components/Testimonials.tsx");
   assert.match(t, /helped them pass their exams\./);
