@@ -333,7 +333,7 @@ export default function StudyRunner(props: StudyRunnerProps) {
                   front
                 </span>
               </div>
-              <h2 className="mb-6 text-lg font-black leading-relaxed text-[#16331f]">{card.question_text}</h2>
+              <h2 className="mb-6 whitespace-pre-line text-lg font-black leading-relaxed text-[#16331f]">{card.question_text}</h2>
 
               {card.image_url && (
                 <Image src={card.image_url} alt={card.image_alt ?? "Figure for this item"} width={900} height={520} sizes="(max-width: 768px) 100vw, 720px" className="mb-5 h-auto w-full rounded-2xl border border-[#e6efe1] bg-white" unoptimized />
@@ -367,7 +367,7 @@ export default function StudyRunner(props: StudyRunnerProps) {
                 </span>
               </div>
 
-              <p className="mb-4 text-sm font-semibold leading-relaxed text-[#3d5c44]">{card.question_text}</p>
+              <p className="mb-4 whitespace-pre-line text-sm font-semibold leading-relaxed text-[#3d5c44]">{card.question_text}</p>
 
               <div className="flex items-start gap-3 rounded-2xl border-2 border-[#16a34a] bg-[#dcfce7] px-4 py-4">
                 <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-[#16a34a] to-[#d4af37] text-base font-black text-white">
@@ -452,7 +452,7 @@ export default function StudyRunner(props: StudyRunnerProps) {
               <div className="space-y-4">
                 {missedAll.map((c) => (
                   <div key={c.id} className="game-card border-[#fde68a] p-5">
-                    <p className="mb-2 font-bold text-[#16331f]">{c.question_text}</p>
+                    <p className="mb-2 whitespace-pre-line font-bold text-[#16331f]">{c.question_text}</p>
                     <p className="text-sm font-semibold text-[#166534]">
                       ✓ {c.correct_choice}. {c[`choice_${c.correct_choice.toLowerCase()}` as "choice_a"]}
                     </p>
@@ -728,7 +728,7 @@ export default function StudyRunner(props: StudyRunnerProps) {
           </button>
         </div>
 
-        <h2 className="mb-4 text-base font-black leading-snug text-[#16331f] sm:text-lg">
+        <h2 className="mb-4 whitespace-pre-line text-base font-black leading-snug text-[#16331f] sm:text-lg">
           {current + 1}. {q.question_text}
         </h2>
 

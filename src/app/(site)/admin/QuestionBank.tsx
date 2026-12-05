@@ -442,7 +442,7 @@ export default function QuestionBank({ onFlash }: { onFlash?: (ok: boolean, msg:
                 onChange={() => togglePick(r.id)}
               />
               <div className="min-w-0 flex-1">
-                <p className="text-sm font-semibold text-[#16331f]">{r.question_text}</p>
+                <p className="whitespace-pre-line text-sm font-semibold text-[#16331f]">{r.question_text}</p>
                 <p className="mt-1 text-xs text-[#5c7863]">
                   ✓ {r.correct_choice}. {r[`choice_${r.correct_choice.toLowerCase()}` as "choice_a"]}
                 </p>

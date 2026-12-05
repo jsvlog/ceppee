@@ -1194,7 +1194,7 @@ function QuestionList({
           <div key={q.id} className="rounded-xl border border-[#d9e6d3] bg-white p-3 text-sm">
             <div className="flex items-start justify-between gap-3">
               <div>
-                <strong>{i + 1}.</strong> {q.question_text}
+                <strong>{i + 1}.</strong> <span className="whitespace-pre-line">{q.question_text}</span>
                 <div className="mt-1 text-xs text-[#5c7863]">
                   ✓ {q.correct_choice} · {q.choice_a} / {q.choice_b} / {q.choice_c} / {q.choice_d}
                 </div>
