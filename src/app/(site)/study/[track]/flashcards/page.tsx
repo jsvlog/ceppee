@@ -76,7 +76,7 @@ export default async function FlashcardsPage({
       <RunnerShell exam={exam}>
         <LockedCard
           title="Flashcards are for subscribers 🔒"
-          msg={`A pass starts at ₱149 a month, or ₱299 for one subject until exam day.`}
+          msg={`A pass starts at ₱299 for one subject, or a complete package — one payment, until exam day.`}
           backHref={backHref}
           backLabel="Back to reviewer"
           loginHref={`/pricing?track=${trackKey}&level=${p.level}`}

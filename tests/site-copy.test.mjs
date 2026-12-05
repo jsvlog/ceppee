@@ -23,7 +23,9 @@ test("hero: new headline, no 'The deal' sentence, packages CTA", () => {
 test("hero: pill row is built from PLANS, cheapest to complete", () => {
   const src = home();
   assert.match(src, /import \{ PLANS[^}]*\} from "@\/lib\/paymongo"/);
-  assert.match(src, /plan: "monthly"[\s\S]*plan: "csec"/);
+  // The ₱149 monthly pill is retired — the row starts at one subject.
+  assert.match(src, /plan: "subject"[\s\S]*plan: "csec"/);
+  assert.ok(!src.includes('plan: "monthly"'), "the monthly pill must stay gone");
   assert.match(src, /₱\{PLANS\[p\.plan\]\.price\}/);
 });
 

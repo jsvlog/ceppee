@@ -6,7 +6,7 @@ import LogoMark from "@/components/LogoMark";
 import type { Track, OnlinePayment, Subscription, ExamAttempt, Exam, ExamWithCount, SubjectProgress } from "@/lib/types";
 
 const PLAN_LABEL: Record<string, string> = {
-  monthly: "Monthly pass",
+  monthly: "Monthly pass (retired)",
   subject: "One paper",
   beed: "Complete BEED",
   bsed: "Complete BSED",

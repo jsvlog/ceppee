@@ -50,9 +50,8 @@ const features = [
 
 // The hero advertises what is actually for sale. Prices are read from PLANS, so a price
 // change is a one-line edit in src/lib/paymongo.ts; only the order and wording of the
-// five pills live here.
+// four pills live here.
 const HERO_PACKAGES: { plan: PlanId; label: string }[] = [
-  { plan: "monthly", label: "monthly" },
   { plan: "subject", label: "one subject" },
   { plan: "beed", label: "BEED complete" },
   { plan: "bsed", label: "BSED complete" },
@@ -66,7 +65,7 @@ const faqs = [
   },
   {
     q: "How much is it and how long is my access?",
-    a: "Three ways: ₱149 for a month of everything in one track, ₱299 for a single subject until exam day, or the complete package — ₱399 for BEED, ₱499 for BSED, ₱499 for CSE. The complete packages run right up to your exam date.",
+    a: "Two ways: ₱299 for a single subject, or the complete package — ₱399 for BEED, ₱499 for BSED, ₱499 for CSE. Every plan is one payment for the whole season: access runs right up to your exam date, so there is nothing to renew.",
   },
   {
     q: "Are the CSE and LET subscriptions separate?",
@@ -325,7 +324,7 @@ export default async function HomePage() {
               Ready to start your review?
             </h2>
             <p className="relative mx-auto mb-8 max-w-xl text-white/90">
-              Join Teacher Ceppee's reviewees. Pay for the exam you are taking — from ₱149,
+              Join Teacher Ceppee's reviewees. Pay for the exam you are taking — from ₱299,
               and one payment carries you to exam day.
             </p>
             <div className="relative flex flex-col items-center justify-center gap-3 sm:flex-row">

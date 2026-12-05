@@ -15,8 +15,8 @@ import { PLANS, type PlanId, type PlanTrack } from "./paymongo";
  * the amount here. Forging a callback cannot grant access.
  *
  * Amounts: `payments.amount` is centavos, Maya speaks pesos. Convert ONLY at this
- * boundary and assert the peso number in tests — 14900 pesos charges a student
- * P14,900.
+ * boundary and assert the peso number in tests — 29900 pesos charges a student
+ * P29,900.
  */
 
 export const MAYA_API = () =>

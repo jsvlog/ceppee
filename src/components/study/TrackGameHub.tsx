@@ -52,6 +52,22 @@ export interface TrackGameHubProps {
 
 const QUICK_COUNTS = [10, 20, 30, 50];
 
+/**
+ * The majorship this browser picked last time, remembered per level so a
+ * returning student does not re-pick it every visit. Writing `null` forgets it —
+ * that is how a BEEd taker says "I sit no specialization paper" and makes it
+ * stick instead of being restored on the next render.
+ */
+function rememberedMajor(level: string, value: string | null) {
+  try {
+    const key = `ceppee_major_${level}`;
+    if (value) window.localStorage.setItem(key, value);
+    else window.localStorage.removeItem(key);
+  } catch {
+    /* storage can be blocked — not worth failing the page over */
+  }
+}
+
 export default function TrackGameHub(props: TrackGameHubProps) {
   const {
     trackKey, trackSlug, initialLevel, initialMajor, subscribed, subs, isAdmin, isSignedIn,
@@ -120,7 +136,7 @@ export default function TrackGameHub(props: TrackGameHubProps) {
       }
 
       try {
-        if (validMajor) window.localStorage.setItem(`ceppee_major_${nextLevel}`, validMajor);
+        if (validMajor) rememberedMajor(nextLevel, validMajor);
         const p = new URLSearchParams({ level: nextLevel });
         if (validMajor) p.set("major", validMajor);
         window.history.replaceState(null, "", `/review/${trackSlug}?${p.toString()}`);
@@ -240,7 +256,7 @@ export default function TrackGameHub(props: TrackGameHubProps) {
               <p className="mt-1 max-w-2xl text-sm text-white/90">
                 {subscribed
                   ? "Clear a set at the passing mark to light up the next node, earn stars, and keep your streak alive."
-                  : "The free sampler is open. Plans start at ₱149 a month, or ₱299 for a single subject until exam day."}
+                  : "The free sampler is open. Plans are ₱299 for a single subject, or a complete package — one payment, until exam day."}
               </p>
             </div>
 
@@ -369,10 +385,18 @@ export default function TrackGameHub(props: TrackGameHubProps) {
                 <select
                   aria-label="Choose your majorship"
                   value={major ?? ""}
-                  onChange={(e) => applySelection(levelKey, e.target.value || null)}
+                  onChange={(e) => {
+                    const next = e.target.value || null;
+                    // "No majorship" has to stick: otherwise the restore effect
+                    // below reads the majorship this browser saved last time and
+                    // snaps the BEEd taker straight back onto a specialization
+                    // paper they do not sit.
+                    if (!next) rememberedMajor(levelKey, null);
+                    applySelection(levelKey, next);
+                  }}
                   className="input-warm font-bold"
                 >
-                  <option value="">{majorRequired ? "— Pick your majorship —" : "— Plain BEEd (no major) —"}</option>
+                  <option value="">{majorRequired ? "— Pick your majorship —" : "— No majorship (plain BEEd) —"}</option>
                   {majorOptions.map((m) => (
                     <option key={m} value={m}>
                       {m}

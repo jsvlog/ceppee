@@ -15,6 +15,21 @@ registerHooks({
 });
 
 const { parseStudyParams } = await import("../src/lib/study.ts");
+const { specializationsFor, ELEMENTARY_SPECIALIZATIONS, SECONDARY_SPECIALIZATIONS } = await import(
+  "../src/lib/exam.ts"
+);
+
+test("majors are split by level: SPED and ECE are elementary papers only", () => {
+  // BSNEd / BECEd takers sit these at ELEMENTARY. They used to be copied into the
+  // secondary list too, which offered a secondary taker a paper that is not on
+  // their exam (owner's call, Nov 2026).
+  assert.deepEqual(specializationsFor("elementary"), ELEMENTARY_SPECIALIZATIONS);
+  assert.ok(!SECONDARY_SPECIALIZATIONS.includes("Special Needs Education"));
+  assert.ok(!SECONDARY_SPECIALIZATIONS.includes("Early Childhood Education"));
+  assert.equal(SECONDARY_SPECIALIZATIONS.length, 9);
+  assert.equal(parseStudyParams("LET", { level: "secondary", major: "Special Needs Education" }).major, null);
+  assert.equal(parseStudyParams("LET", { level: "secondary", major: "Early Childhood Education" }).major, null);
+});
 
 test("parseStudyParams keeps the majorship for secondary LET", () => {
   const p = parseStudyParams("LET", { level: "secondary", major: "Mathematics", subjects: "Specialization" });

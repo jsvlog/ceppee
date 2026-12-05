@@ -374,7 +374,7 @@ export default function AppSidebar({
               {activeSubs.length === 0 && !isAdmin && (
                 <Link
                   href="/pricing"
-                  title="Unlock Full Pass — from ₱149"
+                  title="Unlock Full Pass — from ₱299"
                   className="flex h-10 w-11 items-center justify-center rounded-2xl border border-[#eab308] bg-[#fffbeb] text-base shadow-sm transition hover:border-[#16a34a]"
                 >
                   ✨
@@ -451,7 +451,7 @@ export default function AppSidebar({
                 <span>✨</span>
                 <span>Unlock Full Pass</span>
               </span>
-              <span>from ₱149 →</span>
+              <span>from ₱299 →</span>
             </Link>
           )}
 

@@ -52,18 +52,11 @@ export async function resolveOrder(
     return { ok: false, status: 400, error: `${plan.label} is not sold for ${track}.` };
   }
 
-  // LET has two divisions, and the monthly pass buys one of them — the same
-  // scope the complete package gives, just for 30 days. CSE has no divisions.
-  let scope: "track" | "level" | "subject" = plan.scope;
-  let level: "elementary" | "secondary" | null = plan.level ?? null;
-  if (plan.leveled && track === "LET") {
-    const wanted = String(body.level ?? "").toLowerCase();
-    if (wanted !== "elementary" && wanted !== "secondary") {
-      return { ok: false, status: 400, error: "Pick elementary (BEED) or secondary (BSED) first." };
-    }
-    scope = "level";
-    level = wanted;
-  }
+  // Every plan now runs to the exam date, so the grant is as wide as the plan
+  // says: a track pass, a level pass (BEED / BSED), or one subject. CSE has no
+  // divisions; only the two LET level passes are narrowed to one.
+  const scope: "track" | "level" | "subject" = plan.scope;
+  const level: "elementary" | "secondary" | null = plan.level ?? null;
 
   // A subject plan must name a paper the track really has, checked against the
   // bank — a made-up subject would otherwise buy a token that unlocks nothing.

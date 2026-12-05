@@ -3,25 +3,26 @@ import crypto from "crypto";
 /**
  * PayMongo hosted checkout — the money side of the app.
  *
- * Two plans, both priced on the SERVER. The browser only ever sends
+ * Every plan is priced on the SERVER. The browser only ever sends
  * {track, plan}; the amount comes from PLANS, so a crafted request cannot buy
  * LET for ₱1.
  *
- *   monthly  ₱100  -> 30 days (extension rules live in activate_payment())
- *   season   ₱500  -> until the track's exam date, or 180 days when none is set
+ * All plans are ONE payment for the season: access runs to the track's exam
+ * date, or 180 days when none is set. The old 30-day monthly pass was retired —
+ * `activate_payment()` still honours any row that already exists, but nothing can
+ * create another one.
  *
  * Access is granted by the webhook (POST /api/paymongo/webhook) through
  * activate_payment(); never by the success page.
  */
 
-export type PlanId = "monthly" | "subject" | "beed" | "bsed" | "csec";
+export type PlanId = "subject" | "beed" | "bsed" | "csec";
 export type PlanScope = "track" | "level" | "subject";
 export type PlanTrack = "CSE" | "LET";
 
 /**
  * The four products, priced here and nowhere else.
  *
- *   monthly  P149  everything in one track, 30 days (buy again to stack)
  *   subject  P299  one subject / CSE category, until the exam date
  *   beed     P399  every elementary LET paper, until the exam date
  *   bsed     P499  every secondary LET paper, until the exam date
@@ -34,7 +35,7 @@ export interface Plan {
   id: PlanId;
   /** Pesos, for display. */
   price: number;
-  /** Centavos, what PayMongo is told. 149 pesos = 14900. */
+  /** Centavos, what PayMongo is told. 299 pesos = 29900. */
   amount: number;
   scope: PlanScope;
   /** Which tracks this plan may be sold for. */
@@ -43,9 +44,7 @@ export interface Plan {
   level?: "elementary" | "secondary";
   /** True when the buyer has to name a subject (or CSE category). */
   needsSubject?: boolean;
-  /** True when the grant is narrowed to the level the buyer picked (LET monthly). */
-  leveled?: boolean;
-  /** "season" = until the exam date; a number = that many days. */
+  /** "season" = until the exam date; a number = that many days. Everything sold now is "season". */
   term: "season" | number;
   label: string;
   blurb: string;
@@ -95,23 +94,11 @@ export const PLANS: Record<PlanId, Plan> = {
     label: "One subject",
     blurb: "Only the paper you need, unlocked until exam day.",
   },
-  monthly: {
-    id: "monthly",
-    price: 149,
-    amount: 14900,
-    scope: "track",
-    tracks: ["CSE", "LET"],
-    term: 30,
-    label: "Monthly pass",
-    blurb: "The same access as the complete package, for 30 days. Buy again anytime — days stack.",
-    /** For LET the scope follows the chosen level (BEED or BSED), like the package. */
-    leveled: true,
-  },
 };
 
 /** What can be sold for a track, in the order the pricing page shows it. */
 export function plansFor(track: PlanTrack): PlanId[] {
-  return track === "CSE" ? ["csec", "subject", "monthly"] : ["beed", "bsed", "subject", "monthly"];
+  return track === "CSE" ? ["csec", "subject"] : ["beed", "bsed", "subject"];
 }
 
 export function isPlanId(v: unknown): v is PlanId {

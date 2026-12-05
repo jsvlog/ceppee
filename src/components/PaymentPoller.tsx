@@ -5,7 +5,7 @@ import Link from "next/link";
 import { peso } from "@/lib/format";
 
 const PLAN_LABEL: Record<string, string> = {
-  monthly: "Monthly pass",
+  monthly: "Monthly pass (retired)",
   subject: "One subject",
   beed: "Complete BEED",
   bsed: "Complete BSED",

@@ -4,6 +4,7 @@ import { createClient } from "@/lib/supabase/server";
 import { getBankStats, getBankMajors, getUserContext } from "@/lib/queries";
 import { accessUntil, canAccess } from "@/lib/access";
 import { PLANS } from "@/lib/paymongo";
+import { specializationsFor } from "@/lib/exam";
 import { getPaymentInstructions } from "@/lib/payment-instructions";
 import PlanCheckout, { type PlanOption } from "@/components/PlanCheckout";
 import type { BankStat, Track } from "@/lib/types";
@@ -11,7 +12,7 @@ import type { BankStat, Track } from "@/lib/types";
 export const metadata: Metadata = {
   title: "Pricing — CSE and LET review",
   description:
-    "Pay only for the exam you are taking. CSE and LET are sold separately: complete packages, one subject, or a monthly pass.",
+    "Pay only for the exam you are taking. CSE and LET are sold separately: a complete package until exam day, or one subject for ₱299.",
   alternates: { canonical: "/pricing" },
 };
 export const dynamic = "force-dynamic";
@@ -28,9 +29,10 @@ const TRACK_COPY: Record<Track, { emoji: string; title: string; sub: string }> =
   CSE: { emoji: "🏛️", title: "CSE", sub: "Civil Service Exam" },
 };
 
-function money(n: number) {
-  return `₱${n.toLocaleString()}`;
-}
+const money = (n: number) => `₱${n.toLocaleString()}`;
+
+/** Payments rows outlive the plan they were made for — the monthly pass is retired. */
+const RETIRED_PLAN_LABEL: Record<string, string> = { monthly: "Monthly pass (retired)", season: "Season pass" };
 
 export default async function PricingPage({
   searchParams,
@@ -99,7 +101,6 @@ export default async function PricingPage({
   const complete =
     track === "CSE" ? PLANS.csec : level === "elementary" ? PLANS.beed : PLANS.bsed;
   const completeUntil = accessUntil(subs, { track, level });
-  const monthlyUntil = accessUntil(subs, { track });
   const examLabel = prettyDate(examDates[`exam_date_${track}`]);
 
   // subjects / categories, with how much sits in each
@@ -109,10 +110,13 @@ export default async function PricingPage({
     subjectTotals.set(row.subject, (subjectTotals.get(row.subject) ?? 0) + row.total);
   }
   // "Specialization" is not one paper: each majorship is its own ₱299 purchase,
-  // so English buys English and nothing else. Majors that belong to the other
-  // division (or to both) are listed under the level that can sit them.
+  // so English buys English and nothing else. A majorship is only offered at the
+  // level that sits it (SPED and ECE are elementary papers), so the bank's own
+  // `level` tag is not enough — SNED sets are tagged `both` and would otherwise
+  // appear as a secondary majorship nobody can sit.
+  const offeredMajors = specializationsFor(level);
   const majors = (majorsRaw as { level: string; specialization: string; total: number }[])
-    .filter((m) => track !== "CSE" && (m.level === "both" || m.level === level))
+    .filter((m) => track !== "CSE" && offeredMajors.includes(m.specialization))
     .sort((a, b) =>
       a.specialization === wantedMajor ? -1 : b.specialization === wantedMajor ? 1 : 0
     )
@@ -196,20 +200,6 @@ export default async function PricingPage({
       : null,
   };
 
-  const monthlyOption: PlanOption = {
-    id: "monthly",
-    price: PLANS.monthly.price,
-    term: PLANS.monthly.term,
-    label: track === "LET" ? `Monthly — ${level === "elementary" ? "BEED" : "BSED"}` : "Monthly pass",
-    blurb:
-      track === "LET"
-        ? `The same ${level === "elementary" ? "elementary (BEED)" : "secondary (BSED)"} access as the complete package, for 30 days. Buy again anytime — the days stack.`
-        : "Everything in CSE for 30 days. Buy again anytime — the days stack.",
-    ownedUntil: monthlyUntil
-      ? new Date(monthlyUntil).toLocaleDateString("en-PH", { month: "short", day: "numeric", year: "numeric" })
-      : null,
-  };
-
   return (
     <div className="gradient-hero relative overflow-hidden">
       <div className="orb orb-green -left-24 -top-24" />
@@ -236,7 +226,11 @@ export default async function PricingPage({
               {pendingManual
                 .map(
                   (p) =>
-                    `${money(p.amount / 100)} ${p.plan in PLANS ? PLANS[p.plan as keyof typeof PLANS].label : p.plan}`
+                    `${money(p.amount / 100)} ${
+                      p.plan in PLANS
+                        ? PLANS[p.plan as keyof typeof PLANS].label
+                        : (RETIRED_PLAN_LABEL[p.plan] ?? p.plan)
+                    }`
                 )
                 .join(" · ")}{" "}
               — sent{" "}
@@ -354,11 +348,12 @@ export default async function PricingPage({
                 {track}
                 {track === "LET" ? ` · ${level === "elementary" ? "Elementary (BEED)" : "Secondary (BSED)"}` : ""}
               </span>{" "}
-              — {money(complete.price)} complete, {money(PLANS.monthly.price)} monthly
-              {subjects.length > 0 ? `, ${money(PLANS.subject.price)} per ${track === "CSE" ? "category" : "subject"}` : ""}.
+              — {money(complete.price)} complete
+              {subjects.length > 0 ? `, or ${money(PLANS.subject.price)} per ${track === "CSE" ? "category" : "subject"}` : ""}.
+              One payment, no renewal.
             </p>
 
-            <div className="grid grid-cols-1 gap-6 lg:grid-cols-[1.15fr_1fr]">
+            <div className="mx-auto max-w-xl">
               <div className="card relative overflow-hidden p-6 sm:p-8">
                 <div className="absolute -right-10 -top-10 h-32 w-32 rounded-full bg-[#dcfce7] blur-2xl" />
                 <div className="mb-4 inline-flex items-center gap-2 rounded-full bg-[#16331f] px-3 py-1 text-[11px] font-black uppercase tracking-wide text-white">
@@ -385,25 +380,9 @@ export default async function PricingPage({
                   activeUntil={null}
                   level={track === "LET" ? level : null}
                 />
-              </div>
-
-              <div className="space-y-4">
-                <PlanCheckout
-                  track={track}
-                  plans={[monthlyOption]}
-                  isSignedIn={Boolean(user)}
-                  instructions={instructions}
-                  defaultName={payerName}
-                  activeUntil={null}
-                  level={track === "LET" ? level : null}
-                />
-                <div className="rounded-2xl border border-[#e6efe1] bg-white/80 p-5">
-                  <p className="text-sm font-bold text-[#16331f]">Not sure yet?</p>
-                  <p className="mt-1 text-xs text-[#5c7863]">
-                    The monthly pass gives the same access as the complete package for 30 days. If you stick with
-                    it, nothing is wasted — but the complete package works out cheaper if you are staying until exam day.
-                  </p>
-                </div>
+                <p className="mt-3 rounded-xl bg-[#f4f8f1] p-3 text-center text-xs font-semibold text-[#5c7863]">
+                  One payment for the whole season — access runs until exam day, nothing to renew.
+                </p>
               </div>
             </div>
 

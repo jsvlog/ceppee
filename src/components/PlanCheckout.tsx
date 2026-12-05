@@ -51,7 +51,7 @@ export default function PlanCheckout({
   defaultName?: string;
   instructions: PaymentInstructions;
   columns?: 1 | 2;
-  /** elementary | secondary — the monthly pass is scoped to it on LET. */
+  /** elementary | secondary — the LET level the pricing page is showing. */
   level?: "elementary" | "secondary" | null;
 }) {
   const [open, setOpen] = useState<PlanOption | null>(null);

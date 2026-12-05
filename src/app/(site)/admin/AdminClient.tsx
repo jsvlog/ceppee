@@ -202,7 +202,7 @@ export default function AdminClient({
 /* ============ manual payments: GCash / bank + uploaded receipt ============ */
 
 const PLAN_TEXT: Record<string, string> = {
-  monthly: "Monthly ₱149",
+  monthly: "Monthly pass (retired)",
   subject: "One paper ₱299",
   beed: "Complete BEED ₱399",
   bsed: "Complete BSED ₱499",
@@ -483,7 +483,7 @@ function ManualQueue({ rows, proofUrls }: { rows: OnlinePayment[]; proofUrls: Re
           </p>
           <input
             className="input-warm mb-3 w-full text-sm"
-            placeholder="e.g. The amount received was ₱149, not ₱499."
+            placeholder="e.g. The amount received was ₱299, not ₱499."
             value={rejecting.note}
             onChange={(e) => setRejecting({ ...rejecting, note: e.target.value })}
           />

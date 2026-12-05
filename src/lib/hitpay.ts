@@ -51,7 +51,7 @@ export async function createPaymentRequest(args: HitPayArgs): Promise<{ id: stri
    * (the sandbox has no GCash at all). Asking for one it does not have rejects
    * the whole payment, so by default we let the account decide, which is what the
    * merchant sees on the checkout page anyway. HITPAY_METHODS overrides it, e.g.
-   * "gcash,card" to keep QR Ph's flat P20 off the P149 plan.
+   * "gcash,card" to keep QR Ph's flat P20 off the ₱299 plan.
    */
   const methods = (process.env.HITPAY_METHODS ?? "")
     .split(",")

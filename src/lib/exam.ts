@@ -137,8 +137,17 @@ export const SUBJECTS: Record<Track, SubjectMeta[]> = {
  */
 export const ELEMENTARY_SPECIALIZATIONS = ["Special Needs Education", "Early Childhood Education"];
 
-/** Secondary LET majors (the Specialization subtest you filed for). */
-export const SPECIALIZATIONS = [
+/**
+ * Secondary LET majors (the Specialization subtest you filed for).
+ *
+ * Only the nine secondary papers sit here. Special Needs Education and Early
+ * Childhood Education are BSNEd / BECEd papers — they are sat at ELEMENTARY, so
+ * listing them here would hand a secondary taker a majorship that is not on
+ * their exam (the owner pulled them out of the secondary picker for that
+ * reason). They still live in SPECIALIZATIONS so the admin bank and the
+ * normaliser keep accepting the tag.
+ */
+export const SECONDARY_SPECIALIZATIONS = [
   "English",
   "Filipino",
   "Mathematics",
@@ -148,13 +157,15 @@ export const SPECIALIZATIONS = [
   "Culture and Arts Education",
   "TLE",
   "Values Education",
-  "Special Needs Education",
-  "Early Childhood Education",
 ];
 
-/** Every major offered at a level — elementary only has the two specialization papers. */
+/** Every majorship the bank can hold — secondary papers first, then the two elementary ones. */
+export const SPECIALIZATIONS = [...SECONDARY_SPECIALIZATIONS, ...ELEMENTARY_SPECIALIZATIONS];
+
+/** Every major offered at a level — secondary has the nine papers, elementary the two. */
 export function specializationsFor(level: string | null | undefined): string[] {
   if (level === "elementary") return ELEMENTARY_SPECIALIZATIONS;
+  if (level === "secondary") return SECONDARY_SPECIALIZATIONS;
   return SPECIALIZATIONS;
 }
 
