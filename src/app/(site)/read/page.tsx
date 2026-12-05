@@ -149,7 +149,7 @@ export default async function ReadShelf() {
         <div className="card mb-8 flex flex-col gap-3 border-[#f3e3b8] bg-[#fffdf4] p-5 sm:flex-row sm:items-center sm:justify-between">
           <p className="text-sm text-[#6b5a20]">
             <strong className="font-bold">First section of every book is free.</strong> Log in to keep
-            your place; a LET subscription unlocks everything.
+            your place; a CSE or LET pass unlocks that exam&apos;s books.
           </p>
           <Link href="/login?next=/read" className="btn-primary whitespace-nowrap px-5 py-2.5 text-sm">
             Log in

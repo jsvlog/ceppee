@@ -127,7 +127,7 @@ export default async function BookPage({ params }: { params: Promise<{ book: str
       {!subscribed && access.readable < access.total && (
         <div className="mb-8 rounded-2xl border border-[#f3e3b8] bg-[#fffdf4] p-4 text-sm text-[#6b5a20]">
           You can read the <strong>first section</strong> of this book free. The remaining{" "}
-          {(access.total - access.readable).toLocaleString()} sections open with a LET subscription.
+          {(access.total - access.readable).toLocaleString()} sections open with a pass for this exam.
           {firstLocked && (
             <Link href="/pricing" className="ml-2 font-bold text-[#92400e] underline">
               See plans
