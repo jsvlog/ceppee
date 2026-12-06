@@ -294,7 +294,7 @@ export default function StudyRunner(props: StudyRunnerProps) {
           {isMock
             ? "⚠️ The clock does not stop. Flag tricky items with 🚩 and come back to them — clearing the mark pays a +150 XP bonus."
             : isCards
-              ? "🃏 Tap the card (or press Space) to flip it — and flip back as often as you need. Cards you mark “hindi ko” come back at the end."
+              ? "🃏 Tap the card (or press Space) to flip it — and flip back as often as you need. Cards you mark “I don’t know” come back at the end."
               : "🎯 Right answers in a row build a combo: 3 in a row = 2× XP, 5 = 3×, 10 = 5×. Keys A–D or 1–4 answer, ← → move, F flags, W opens the explanation."}
         </p>
 
@@ -383,7 +383,7 @@ export default function StudyRunner(props: StudyRunnerProps) {
           </button>
           <span className="text-[11px] font-bold text-[#94a896]">
             Tap the card · <kbd className="rounded border border-[#d9e6d3] bg-white px-1.5 py-0.5 font-mono">Space</kbd>{" "}
-            {revealed ? "to flip back · 1 = alam ko · 2 = hindi ko" : "to flip"}
+            {revealed ? "to flip back · 1 = I know it · 2 = I don’t know" : "to flip"}
           </span>
         </div>
 
@@ -477,13 +477,13 @@ export default function StudyRunner(props: StudyRunnerProps) {
           {revealed && (
             <div className="flex flex-col gap-3 sm:flex-row sm:justify-center">
               <button onClick={() => markCard(true)} className="btn-arcade-green px-8 py-3.5 text-sm">
-                ✅ Alam ko ito (+{10 * comboMultiplier(streak + 1)} XP)
+                ✅ I know this (+{10 * comboMultiplier(streak + 1)} XP)
               </button>
               <button
                 onClick={() => markCard(false)}
                 className="btn-arcade-surface border-[#f59e0b] bg-[#fffbeb] px-8 py-3.5 text-sm text-[#b45309]"
               >
-                🔁 Hindi ko — balik-aral
+                🔁 I don’t know — review again
               </button>
             </div>
           )}

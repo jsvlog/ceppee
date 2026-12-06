@@ -297,7 +297,7 @@ export const STUDY_MODES = [
     icon: "🃏",
     title: "Flashcards",
     short: "Flip, answer, repeat the ones you miss",
-    note: "Read the question, think, flip the card. Mark it 'alam ko' or 'hindi ko' — the ones you miss come back at the end.",
+    note: "Read the question, think, flip the card. Mark it 'I know this' or 'I don't know' — the ones you miss come back at the end.",
   },
   {
     id: "mistakes",

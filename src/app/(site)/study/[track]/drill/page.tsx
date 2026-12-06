@@ -1,9 +1,9 @@
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
-import { getUserContext, hasActiveSub, getBankStats } from "@/lib/queries";
+import { getUserContext, hasActiveSub, getBankStats, getBankMajors } from "@/lib/queries";
 import { canAccess } from "@/lib/access";
-import { levelLabel, subjectsFor, passingPctFor, timedMinutes } from "@/lib/exam";
+import { levelLabel, subjectsFor, passingPctFor, timedMinutes, specializationsFor } from "@/lib/exam";
 import { parseStudyParams } from "@/lib/study";
 import StudyRunner from "@/components/study/StudyRunner";
 import DrillSetup from "@/components/study/DrillSetup";
@@ -37,25 +37,54 @@ export default async function DrillPage({
   const backHref = `/review/${track}?level=${p.level}${p.major ? `&major=${encodeURIComponent(p.major)}` : ""}`;
 
   // Identity and bank stats in one wave instead of two serial round-trips.
-  const [userCtx, stats] = await Promise.all([getUserContext(), getBankStats(trackKey)]);
+  const [userCtx, stats, majorRows] = await Promise.all([
+    getUserContext(),
+    getBankStats(trackKey),
+    trackKey === "LET"
+      ? getBankMajors(trackKey)
+      : Promise.resolve([] as { level: string; specialization: string; total: number }[]),
+  ]);
   const { user, subs, isAdmin } = userCtx;
 
   if (!user) redirect(`/login?next=${encodeURIComponent(backHref)}`);
 
   const subscribed = isAdmin || hasActiveSub(subs, trackKey);
+
+  // A ₱299 pass can name ONE majorship, so the picker lists only the majors this
+  // student holds. A Math-only pass must not be offered English.
+  const allowedMajors = (trackKey === "LET" ? specializationsFor(p.level) : []).filter(
+    (m) => isAdmin || canAccess(subs, { track: trackKey, level: p.level, subject: "Specialization", specialization: m })
+  );
+  const majorOptions = allowedMajors.map((m) => ({
+    key: m,
+    count: majorRows
+      .filter((r) => r.specialization === m && (r.level === "both" || r.level === p.level))
+      .reduce((sum, r) => sum + Number(r.total), 0),
+  }));
+
   // A ₱299 subject pass only covers its own paper, so anything narrower than
   // the URL asks for is dropped instead of drawn from a paper nobody bought.
-  const allowedSubjects = p.subjects.filter(
-    (k) => isAdmin || canAccess(subs, { track: trackKey, level: p.level, subject: k })
+  // The Specialization paper is per-major: it needs a majorship before it can draw.
+  const allowedSubjects = p.subjects.filter((k) =>
+    k === "Specialization"
+      ? Boolean(p.major) && allowedMajors.includes(p.major as string)
+      : isAdmin || canAccess(subs, { track: trackKey, level: p.level, subject: k })
   );
+  const needsMajor = p.subjects.includes("Specialization") && !p.major;
+
   const subjectsMeta = subjectsFor(trackKey, p.level).map((s) => ({
     key: s.key,
     icon: s.icon,
     note: s.note,
-    count: stats
-      .filter((b) => (p.level === "both" || b.level === "both" || b.level === p.level) && b.subject === s.key)
-      .reduce((sum, b) => sum + Number(b.accessible ?? 0), 0),
+    count:
+      s.key === "Specialization"
+        ? majorOptions.reduce((sum, m) => sum + m.count, 0)
+        : stats
+            .filter((b) => (p.level === "both" || b.level === "both" || b.level === p.level) && b.subject === s.key)
+            .reduce((sum, b) => sum + Number(b.accessible ?? 0), 0),
   }));
+
+  const subjectName = (k: string) => (k === "Specialization" && p.major ? `Specialization · ${p.major}` : k);
 
   // No sections chosen yet -> build your drill
   if (p.subjects.length === 0) {
@@ -67,6 +96,7 @@ export default async function DrillPage({
           level={p.level}
           major={p.major}
           subjects={subjectsMeta}
+          majors={majorOptions}
           basePath={`/study/${track}/drill`}
         />
       </RunnerShell>
@@ -82,6 +112,27 @@ export default async function DrillPage({
           backHref={backHref}
           backLabel="Back to reviewer"
           loginHref={`/pricing?track=${trackKey}&level=${p.level}`}
+        />
+      </RunnerShell>
+    );
+  }
+
+  // The URL asked for the Specialization paper without a majorship: show the
+  // builder again with that paper ticked and the picker open, instead of drawing
+  // every major's items into one drill.
+  if (needsMajor) {
+    return (
+      <RunnerShell exam={exam}>
+        <DrillSetup
+          mode="drill"
+          track={trackKey}
+          level={p.level}
+          major={null}
+          subjects={subjectsMeta}
+          majors={majorOptions}
+          initialSubjects={p.subjects}
+          notice="Pick your majorship to open the Specialization paper — each major is its own subtest."
+          basePath={`/study/${track}/drill`}
         />
       </RunnerShell>
     );
@@ -139,7 +190,7 @@ export default async function DrillPage({
         attemptKind="drill"
         track={trackKey}
         level={p.level}
-        title={p.timed ? `⏱️ ${p.label}` : `🎯 ${p.subjects.join(" + ")} Drill`}
+        title={p.timed ? `⏱️ ${p.label}` : `🎯 ${p.subjects.map(subjectName).join(" + ")} Drill`}
         subtitle={levelLabel(trackKey, p.level)}
         description={
           p.timed
