@@ -84,6 +84,40 @@ export default function StudyRunner(props: StudyRunnerProps) {
   const [queue, setQueue] = useState<PracticeQuestion[]>([]);
   const [pass, setPass] = useState(1);
 
+  // Flashcard hotkeys are wired through a ref because the handlers live inside
+  // the card branch below, which is a conditional return — hooks cannot be
+  // called there. Space / Enter flips either way; 1 and 2 mark the card once the
+  // answer is showing.
+  const cardActionsRef = useRef<{
+    flip: () => void;
+    mark: ((knownIt: boolean) => void) | null;
+  } | null>(null);
+
+  useEffect(() => {
+    if (!isCards || phase !== "run") return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      const el = e.target as HTMLElement | null;
+      if (el && (el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.tagName === "SELECT")) return;
+      // A focused <button> already turns Enter/Space into its own click — flipping
+      // as well would double-fire.
+      if (el && el.tagName === "BUTTON" && (e.key === " " || e.key === "Enter")) return;
+      const acts = cardActionsRef.current;
+      if (!acts) return;
+      if (e.key === " " || e.key === "Enter") {
+        e.preventDefault();
+        acts.flip();
+      } else if (acts.mark && e.key === "1") {
+        e.preventDefault();
+        acts.mark(true);
+      } else if (acts.mark && e.key === "2") {
+        e.preventDefault();
+        acts.mark(false);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [isCards, phase]);
+
   const submittedRef = useRef(false);
   const runnerTopRef = useRef<HTMLDivElement>(null);
   const supabase = useMemo(() => createClient(), []);
@@ -104,6 +138,14 @@ export default function StudyRunner(props: StudyRunnerProps) {
   }, [current, index, phase]);
 
   const answeredCount = Object.keys(answers).length;
+  // Drill-only: the explanation is tucked behind a toggle so a long rationale
+  // never pushes the options and the Next button off the screen.
+  const [showWhy, setShowWhy] = useState<Record<string, boolean>>({});
+  // Hotkeys are advertised on the page, so keep the claim and the handler in one
+  // place: A–D / 1–4 answer, ← → move, F flags, W toggles the explanation.
+  const toggleWhy = useCallback((id: string) => {
+    setShowWhy((w) => ({ ...w, [id]: !w[id] }));
+  }, []);
 
   const recordSelf = useCallback(
     (questionId: string, correct: boolean) => {
@@ -207,7 +249,7 @@ export default function StudyRunner(props: StudyRunnerProps) {
     [answers, isMock, recordSelf, streak]
   );
 
-  // Hotkeys: A-D / 1-4 answer, arrows move. Ignored while typing in a field.
+  // Hotkeys: A-D / 1-4 answer, arrows move, F flags. Ignored while typing in a field.
   useEffect(() => {
     if (phase !== "run" || isCards) return;
     const q = questions[current];
@@ -221,12 +263,14 @@ export default function StudyRunner(props: StudyRunnerProps) {
       else if (k === "B" || k === "2") chooseAnswer(q, "B");
       else if (k === "C" || k === "3") chooseAnswer(q, "C");
       else if (k === "D" || k === "4") chooseAnswer(q, "D");
+      else if (k === "F") setFlagged((f) => ({ ...f, [q.id]: !f[q.id] }));
+      else if (k === "W" && !isMock) toggleWhy(q.id);
       else if (e.key === "ArrowRight" && current < total - 1) setCurrent((c) => c + 1);
       else if (e.key === "ArrowLeft" && current > 0) setCurrent((c) => c - 1);
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [phase, isCards, questions, current, total, chooseAnswer]);
+  }, [phase, isCards, isMock, questions, current, total, chooseAnswer, toggleWhy]);
 
   /* ============================== INTRO ============================== */
   if (phase === "intro") {
@@ -250,8 +294,8 @@ export default function StudyRunner(props: StudyRunnerProps) {
           {isMock
             ? "⚠️ The clock does not stop. Flag tricky items with 🚩 and come back to them — clearing the mark pays a +150 XP bonus."
             : isCards
-              ? "🃏 Read the card, think of your answer, then flip. Cards you mark “hindi ko” come back at the end."
-              : "🎯 Right answers in a row build a combo: 3 in a row = 2× XP, 5 = 3×, 10 = 5×. Keys A–D or 1–4 work too."}
+              ? "🃏 Tap the card (or press Space) to flip it — and flip back as often as you need. Cards you mark “hindi ko” come back at the end."
+              : "🎯 Right answers in a row build a combo: 3 in a row = 2× XP, 5 = 3×, 10 = 5×. Keys A–D or 1–4 answer, ← → move, F flags, W opens the explanation."}
         </p>
 
         <button onClick={() => setPhase("run")} className="btn-arcade-green px-10 py-4 text-base">
@@ -271,6 +315,12 @@ export default function StudyRunner(props: StudyRunnerProps) {
   if (isCards && phase === "run") {
     const card = deck[index];
     if (!card) return null;
+
+    // The whole card is the flip target (like every flashcard app the owner has
+    // seen), so nothing has to be scrolled to reach: tap the card, press Space,
+    // or use the button. Flipping back is allowed until the student marks the
+    // card — after that the next card is dealt.
+    const flip = () => setRevealed((r) => !r);
 
     const markCard = (knownIt: boolean) => {
       recordSelf(card.id, knownIt);
@@ -304,6 +354,8 @@ export default function StudyRunner(props: StudyRunnerProps) {
       setPhase("results");
     };
 
+    cardActionsRef.current = { flip, mark: revealed ? markCard : null };
+
     return (
       <div ref={runnerTopRef}>
         <RunnerHeader
@@ -318,10 +370,38 @@ export default function StudyRunner(props: StudyRunnerProps) {
           progress={((index + 1) / Math.max(1, deck.length)) * 100}
         />
 
+        {/* One control row, pinned under the header: the flip button is always in
+            the same place instead of at the bottom of a long card. */}
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+          <button
+            type="button"
+            onClick={flip}
+            className="btn-arcade-gold px-6 py-3 text-sm"
+            aria-label={revealed ? "Flip back to the question" : "Flip to see the answer"}
+          >
+            {revealed ? "↩ Flip back to the question" : "🃏 Flip to the answer"}
+          </button>
+          <span className="text-[11px] font-bold text-[#94a896]">
+            Tap the card · <kbd className="rounded border border-[#d9e6d3] bg-white px-1.5 py-0.5 font-mono">Space</kbd>{" "}
+            {revealed ? "to flip back · 1 = alam ko · 2 = hindi ko" : "to flip"}
+          </span>
+        </div>
+
         <div className="flip-scene">
-          <div className={`flip-card ${revealed ? "is-flipped" : ""}`}>
+          <div
+            className={`flip-card cursor-pointer ${revealed ? "is-flipped" : ""}`}
+            onClick={flip}
+            role="button"
+            tabIndex={0}
+            aria-label={revealed ? "Answer side. Tap to go back to the question." : "Question side. Tap to see the answer."}
+            onKeyDown={(e) => {
+              // The window listener above handles Space/Enter; this only stops the
+              // card's own key handling from firing twice.
+              if (e.key === " " || e.key === "Enter") e.preventDefault();
+            }}
+          >
             {/* FRONT — question + options, nothing revealed */}
-            <div className="flip-face game-card min-h-[340px] p-6 sm:p-8" aria-hidden={revealed}>
+            <div className="flip-face game-card min-h-[300px] p-5 sm:p-7" aria-hidden={revealed}>
               <div className="mb-3 flex items-center justify-between gap-2">
                 {card.subject && (
                   <p className="text-xs font-extrabold uppercase tracking-wide text-[#94a896]">
@@ -330,20 +410,20 @@ export default function StudyRunner(props: StudyRunnerProps) {
                   </p>
                 )}
                 <span className="shrink-0 rounded-full bg-[#fef9c3] px-2.5 py-0.5 text-[10px] font-black uppercase tracking-wide text-[#b45309]">
-                  front
+                  question
                 </span>
               </div>
-              <h2 className="mb-6 whitespace-pre-line text-lg font-black leading-relaxed text-[#16331f]">{card.question_text}</h2>
+              <h2 className="mb-4 whitespace-pre-line text-lg font-black leading-relaxed text-[#16331f]">{card.question_text}</h2>
 
               {card.image_url && (
-                <Image src={card.image_url} alt={card.image_alt ?? "Figure for this item"} width={900} height={520} sizes="(max-width: 768px) 100vw, 720px" className="mb-5 h-auto w-full rounded-2xl border border-[#e6efe1] bg-white" unoptimized />
+                <Image src={card.image_url} alt={card.image_alt ?? "Figure for this item"} width={900} height={520} sizes="(max-width: 768px) 100vw, 720px" className="mb-4 h-auto w-full rounded-2xl border border-[#e6efe1] bg-white" unoptimized />
               )}
 
-              <div className="space-y-2.5">
+              <div className="space-y-2">
                 {lettersOf(card).map((c) => (
                   <div
                     key={c}
-                    className="flex items-start gap-3 rounded-2xl border-2 border-[#d9e6d3] bg-white px-4 py-3 text-sm text-[#3d5c44]"
+                    className="flex items-start gap-3 rounded-2xl border-2 border-[#d9e6d3] bg-white px-4 py-2.5 text-sm text-[#3d5c44]"
                   >
                     <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[#dcfce7] text-xs font-black text-[#15803d]">
                       {c}
@@ -353,23 +433,23 @@ export default function StudyRunner(props: StudyRunnerProps) {
                 ))}
               </div>
 
-              <p className="mt-5 text-center text-xs font-semibold text-[#94a896]">
-                🤔 Think of your answer first — then flip the card.
+              <p className="mt-4 text-center text-xs font-semibold text-[#94a896]">
+                🤔 Think of your answer first — then tap the card to flip it.
               </p>
             </div>
 
             {/* BACK — the answer, mirrored so it reads correctly after the flip */}
-            <div className="flip-face flip-face-back game-card min-h-[340px] border-[#86efac] bg-[#f7fdf9] p-6 sm:p-8" aria-hidden={!revealed}>
+            <div className="flip-face flip-face-back game-card min-h-[300px] border-[#86efac] bg-[#f7fdf9] p-5 sm:p-7" aria-hidden={!revealed}>
               <div className="mb-3 flex items-center justify-between gap-2">
                 <p className="text-xs font-extrabold uppercase tracking-widest text-[#15803d]">Answer</p>
                 <span className="shrink-0 rounded-full bg-[#dcfce7] px-2.5 py-0.5 text-[10px] font-black uppercase tracking-wide text-[#166534]">
-                  back
+                  answer
                 </span>
               </div>
 
-              <p className="mb-4 whitespace-pre-line text-sm font-semibold leading-relaxed text-[#3d5c44]">{card.question_text}</p>
+              <p className="mb-3 whitespace-pre-line text-sm font-semibold leading-relaxed text-[#3d5c44]">{card.question_text}</p>
 
-              <div className="flex items-start gap-3 rounded-2xl border-2 border-[#16a34a] bg-[#dcfce7] px-4 py-4">
+              <div className="flex items-start gap-3 rounded-2xl border-2 border-[#16a34a] bg-[#dcfce7] px-4 py-3">
                 <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-[#16a34a] to-[#d4af37] text-base font-black text-white">
                   {card.correct_choice}
                 </span>
@@ -379,25 +459,23 @@ export default function StudyRunner(props: StudyRunnerProps) {
               </div>
 
               {card.explanation && (
-                <p className="mt-4 rounded-2xl border border-[#86efac] bg-white px-4 py-3 text-sm leading-relaxed text-[#15803d]">
+                <p className="mt-3 rounded-2xl border border-[#86efac] bg-white px-4 py-3 text-sm leading-relaxed text-[#15803d]">
                   💡 {card.explanation}
                 </p>
               )}
 
-              <p className="mt-5 text-center text-xs font-semibold text-[#94a896]">
-                Be honest — mark it below so the ones you miss come back.
+              <p className="mt-4 text-center text-xs font-semibold text-[#94a896]">
+                Not sure? Tap the card to look at the question again — then mark it below.
               </p>
             </div>
           </div>
         </div>
 
-        <div className="mt-5 flex flex-col gap-3 sm:flex-row sm:justify-center">
-          {!revealed ? (
-            <button onClick={() => setRevealed(true)} className="btn-arcade-gold px-8 py-3.5 text-sm">
-              🃏 Flip the card
-            </button>
-          ) : (
-            <>
+        {/* Marking only appears once the answer is up. Before that the row holds
+            nothing, which is why the flip button had to move to the top. */}
+        <div className="mt-4 min-h-[56px]">
+          {revealed && (
+            <div className="flex flex-col gap-3 sm:flex-row sm:justify-center">
               <button onClick={() => markCard(true)} className="btn-arcade-green px-8 py-3.5 text-sm">
                 ✅ Alam ko ito (+{10 * comboMultiplier(streak + 1)} XP)
               </button>
@@ -407,7 +485,7 @@ export default function StudyRunner(props: StudyRunnerProps) {
               >
                 🔁 Hindi ko — balik-aral
               </button>
-            </>
+            </div>
           )}
         </div>
       </div>
@@ -785,7 +863,7 @@ export default function StudyRunner(props: StudyRunnerProps) {
         {!isMock && answeredThis && key && (
           <div className="animate-pop mt-4">
             <div
-              className={`flex items-center justify-between rounded-2xl px-4 py-2.5 text-sm font-extrabold ${
+              className={`flex flex-wrap items-center justify-between gap-2 rounded-2xl px-4 py-2.5 text-sm font-extrabold ${
                 chosen === key.correct_choice ? "bg-[#dcfce7] text-[#166534]" : "bg-[#fee2e2] text-[#991b1b]"
               }`}
             >
@@ -794,11 +872,25 @@ export default function StudyRunner(props: StudyRunnerProps) {
                   ? `✓ Tama!${streak >= 3 ? ` 🔥 ${streak} in a row` : ""}`
                   : `✕ Mali — the answer is ${key.correct_choice}.`}
               </span>
-              {chosen === key.correct_choice && lastXpGain && (
-                <span className="rounded-full bg-white/80 px-2.5 py-0.5 text-xs text-[#15803d]">+{lastXpGain} XP</span>
-              )}
+              <span className="flex items-center gap-2">
+                {chosen === key.correct_choice && lastXpGain && (
+                  <span className="rounded-full bg-white/80 px-2.5 py-0.5 text-xs text-[#15803d]">+{lastXpGain} XP</span>
+                )}
+                {key.explanation && (
+                  <button
+                    type="button"
+                    onClick={() => toggleWhy(q.id)}
+                    aria-expanded={!!showWhy[q.id]}
+                    className="rounded-full border border-current/25 bg-white/70 px-3 py-1 text-xs font-extrabold transition hover:bg-white"
+                  >
+                    {showWhy[q.id] ? "Hide why ▲" : "💡 Why? ▼"}
+                  </button>
+                )}
+              </span>
             </div>
-            {key.explanation && (
+            {/* The rationale is the longest thing on the page; folded by default so
+                the options and the Next button stay on screen. */}
+            {key.explanation && showWhy[q.id] && (
               <p className="mt-2.5 rounded-2xl border border-[#86efac] bg-[#f0fdf4] px-4 py-3 text-sm leading-relaxed text-[#15803d]">
                 💡 {key.explanation}
               </p>
@@ -809,7 +901,15 @@ export default function StudyRunner(props: StudyRunnerProps) {
 
       {error && <p className="mt-3 rounded-xl bg-[#fee2e2] px-4 py-2.5 text-sm text-[#991b1b]">⚠️ {error}</p>}
 
-      <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
+      {/* Sticky in a drill so the student never hunts for Next under a long item.
+          A timed paper keeps its controls in the normal flow — the timer is
+          already in the sticky header, and a second floating bar there covers
+          the bottom option on a short screen. */}
+      <div
+        className={`mt-4 flex flex-wrap items-center justify-between gap-3 ${
+          isMock ? "" : "sticky bottom-2 z-10 rounded-2xl bg-[#f6faf4]/95 px-2 py-2 backdrop-blur-md"
+        }`}
+      >
         <button
           type="button"
           onClick={() => setCurrent((c) => Math.max(0, c - 1))}
@@ -865,6 +965,18 @@ export default function StudyRunner(props: StudyRunnerProps) {
         <p className="mt-3 text-center text-xs font-bold text-[#f59e0b]">
           ⚠️ {total - answeredCount} item{total - answeredCount > 1 ? "s" : ""} still unanswered
           {isMock ? "" : " — they will not be counted"} — tap a number above to go back.
+        </p>
+      )}
+
+      {/* Hotkeys are listed on the page itself, not just in the intro card. */}
+      {!isMock && (
+        <p className="mt-4 text-center text-[11px] font-semibold text-[#94a896]">
+          Keys: <kbd className="rounded border border-[#d9e6d3] bg-white px-1.5 py-0.5 font-mono">A</kbd>–
+          <kbd className="rounded border border-[#d9e6d3] bg-white px-1.5 py-0.5 font-mono">D</kbd> answer ·{" "}
+          <kbd className="rounded border border-[#d9e6d3] bg-white px-1.5 py-0.5 font-mono">←</kbd>{" "}
+          <kbd className="rounded border border-[#d9e6d3] bg-white px-1.5 py-0.5 font-mono">→</kbd> move ·{" "}
+          <kbd className="rounded border border-[#d9e6d3] bg-white px-1.5 py-0.5 font-mono">F</kbd> flag ·{" "}
+          <kbd className="rounded border border-[#d9e6d3] bg-white px-1.5 py-0.5 font-mono">W</kbd> why
         </p>
       )}
     </div>

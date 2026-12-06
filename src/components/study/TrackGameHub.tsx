@@ -246,7 +246,11 @@ export default function TrackGameHub(props: TrackGameHubProps) {
 
   const TABS: { id: HubTab; icon: string; label: string; badge: string }[] = [
     { id: "campaign", icon: "🗺️", label: "Campaign Map", badge: isLET ? `${visibleSets.length} sets` : `${mockSets.length} mock${mockSets.length === 1 ? "" : "s"}` },
-    { id: "arena", icon: "⚡", label: "Quick Arena", badge: "Drills" },
+    // LET has no Quick Arena: Flashcards and Subject Drills already sit in the
+    // left drawer under LET, so the tab was a second copy of the same two links.
+    // CSE keeps it — its drawer group is newer and the arena still carries the
+    // sampler and the blueprint mocks.
+    ...(isCSE ? [{ id: "arena" as const, icon: "⚡", label: "Quick Arena", badge: "Drills" }] : []),
   ];
 
   return (
@@ -680,11 +684,68 @@ export default function TrackGameHub(props: TrackGameHubProps) {
           ) : (
             <BlueprintMocks mocks={mocks} samplers={samplers} subscribed={subscribed} gateHref={gateHref} primaryBtn={primaryBtn} track={trackKey} />
           )}
+
+          {/* The timed full papers used to live only in Quick Arena. With that tab
+              gone on LET they have to stay reachable from the map, or a student
+              loses the four real-exam-shaped mocks entirely. */}
+          {isLET && regions.length > 0 && mocks.length > 0 && (
+            <div className="mt-10">
+              <h3 className="mb-3 text-xs font-extrabold uppercase tracking-wider text-[#5c7863]">
+                Full blueprint mocks (timed, {passingPct}% to pass)
+              </h3>
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                {mocks.map((e) => {
+                  // A mixed paper needs the whole level; a ₱299 subject pass is not enough.
+                  const locked =
+                    !isAdmin && !e.is_free_preview && !canAccess(subs, { track: trackKey, level: e.level });
+                  return (
+                    <Link
+                      key={e.id}
+                      href={locked ? gateHref : `/exam/${e.id}`}
+                      className="game-card game-card-interactive flex items-center justify-between gap-4 p-5"
+                    >
+                      <div>
+                        <div className="font-black text-[#16331f]">
+                          {locked ? "🔒 " : "⏱️ "}
+                          {e.title}
+                        </div>
+                        <div className="mt-1 text-xs text-[#5c7863]">
+                          {e.question_count} items · {e.duration_minutes} min · {e.passing_pct}% to pass
+                        </div>
+                      </div>
+                      <span className={`${primaryBtn} shrink-0 px-4 py-2 text-xs`}>{locked ? "Locked" : "Start →"}</span>
+                    </Link>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
+          {isLET && regions.length > 0 && samplers.length > 0 && (
+            <div className="mt-10">
+              <h3 className="mb-3 text-xs font-extrabold uppercase tracking-wider text-[#5c7863]">
+                🎁 Free sampler (no pass needed)
+              </h3>
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                {samplers.map((e) => (
+                  <Link key={e.id} href={`/exam/${e.id}`} className="game-card game-card-interactive flex items-center justify-between gap-4 p-5">
+                    <div>
+                      <div className="font-black text-[#16331f]">🎁 {e.title}</div>
+                      <div className="mt-1 text-xs text-[#5c7863]">{e.question_count} free items with instant explanations.</div>
+                    </div>
+                    <span className="btn-arcade-green px-4 py-2 text-xs">Play free →</span>
+                  </Link>
+                ))}
+              </div>
+            </div>
+          )}
         </section>
       )}
 
       {/* ============================== ARENA ============================== */}
-      {tab === "arena" && (
+      {/* LET never renders this: the drawer already carries Flashcards and Subject
+          Drills for that exam, so the tab was a duplicate (see TABS). */}
+      {isCSE && tab === "arena" && (
         <section className="mx-auto max-w-6xl px-4 py-8 sm:px-6 lg:px-8">
           <div className="game-card mb-8 p-5 sm:p-6">
             <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">

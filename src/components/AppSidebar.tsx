@@ -147,7 +147,7 @@ export default function AppSidebar({
     {
       href: "/review/let",
       label: "Mock Boards",
-      sublabel: "Campaign sets & arena",
+      sublabel: "Campaign sets & timed papers",
       icon: "🍎",
       iconBg: "bg-[#fef9c3] text-[#b45309]",
       match: (p) => p.startsWith("/review/let") || (p.startsWith("/exam") && defaultTrack === "LET"),

@@ -32,7 +32,34 @@ export interface StudyRoom {
   icon: string;
   sort_order: number;
   is_active: boolean;
+  /** Seconds a student must wait between their own messages here. 0 = off. */
+  cooldown_seconds?: number;
   created_at?: string;
+}
+
+/** A student an admin silenced — in one room (room_id) or in every room (null). */
+export interface StudyRoomMute {
+  id: string;
+  user_id: string;
+  room_id: string | null;
+  /** null = until an admin unmutes them. */
+  muted_until: string | null;
+  reason: string | null;
+  created_at: string;
+  display_name?: string | null;
+  room_title?: string | null;
+}
+
+/** What `study_room_post_check()` says about the caller and this room. */
+export interface StudyRoomPostStatus {
+  ok: boolean;
+  code?: "unauthenticated" | "room_missing" | "muted" | "cooldown";
+  /** Seconds still to wait on a cooldown. */
+  retry_after?: number;
+  cooldown_seconds?: number;
+  muted_until?: string | null;
+  reason?: string | null;
+  admin?: boolean;
 }
 
 export interface StudyRoomMessage {

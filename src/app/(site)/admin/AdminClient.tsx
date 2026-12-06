@@ -2976,6 +2976,19 @@ function StudyRoomsTab({
                   slug: <code>{room.slug}</code> · order {room.sort_order}
                   {room.specialization ? ` · Major: ${room.specialization}` : ""}
                 </div>
+                <div className="mt-1.5">
+                  <span
+                    className={`inline-flex rounded-full px-2 py-0.5 text-[10px] font-extrabold uppercase ${
+                      (room.cooldown_seconds ?? 0) > 0
+                        ? "bg-[#fef9c3] text-[#92400e]"
+                        : "bg-[#f6faf4] text-[#94a896]"
+                    }`}
+                  >
+                    {(room.cooldown_seconds ?? 0) > 0
+                      ? `⏳ ${room.cooldown_seconds}s cooldown`
+                      : "No cooldown"}
+                  </span>
+                </div>
               </div>
             </div>
 
@@ -3042,6 +3055,7 @@ function StudyRoomForm({
   const [icon, setIcon] = useState(initial.icon || "💬");
   const [sortOrder, setSortOrder] = useState(initial.sort_order ?? 10);
   const [isActive, setIsActive] = useState(initial.is_active !== false);
+  const [cooldown, setCooldown] = useState(initial.cooldown_seconds ?? 0);
 
   return (
     <div className="space-y-4">
@@ -3133,6 +3147,47 @@ function StudyRoomForm({
         />
       </Field>
 
+      <Field label="Slow-mode cooldown (seconds between one student's messages — 0 = off)">
+        <div className="space-y-2">
+          <div className="flex flex-wrap gap-2">
+            {[
+              { v: 0, label: "Off" },
+              { v: 15, label: "15s" },
+              { v: 30, label: "30s" },
+              { v: 60, label: "1 min" },
+              { v: 300, label: "5 min" },
+            ].map((o) => (
+              <button
+                key={o.v}
+                type="button"
+                onClick={() => setCooldown(o.v)}
+                aria-pressed={cooldown === o.v}
+                className={`rounded-xl px-3 py-1.5 text-xs font-extrabold transition ${
+                  cooldown === o.v
+                    ? "bg-[#16331f] text-white"
+                    : "border border-[#d9e6d3] bg-white text-[#3d5c44] hover:border-[#ca8a04]"
+                }`}
+              >
+                {o.label}
+              </button>
+            ))}
+          </div>
+          <input
+            type="number"
+            min={0}
+            max={3600}
+            step={5}
+            className="input-warm w-28 text-xs font-bold"
+            value={cooldown}
+            onChange={(e) => setCooldown(Math.min(3600, Math.max(0, Math.round(Number(e.target.value) || 0))))}
+          />
+          <p className="text-[11px] text-[#5c7863]">
+            A student who posts here waits this long before their next message in THIS room. Mutes are per student —
+            do them from the room itself (hover a message → 🔇 Mute).
+          </p>
+        </div>
+      </Field>
+
       <label className="flex items-center gap-2 text-sm font-semibold text-[#3d5c44]">
         <input
           type="checkbox"
@@ -3159,6 +3214,7 @@ function StudyRoomForm({
             icon,
             sort_order: sortOrder,
             is_active: isActive,
+            cooldown_seconds: cooldown,
           })
         }
         className="btn-primary w-full py-3"

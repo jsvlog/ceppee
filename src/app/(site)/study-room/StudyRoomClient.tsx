@@ -5,7 +5,7 @@ import Link from "next/link";
 import UserBadgePill from "@/components/UserBadgePill";
 import LogoMark from "@/components/LogoMark";
 import UserAvatar from "@/components/UserAvatar";
-import type { StudyRoom, StudyRoomMessage } from "@/lib/types";
+import type { StudyRoom, StudyRoomMessage, StudyRoomMute, StudyRoomPostStatus } from "@/lib/types";
 
 export interface StudyRoomClientProps {
   rooms: StudyRoom[];
@@ -19,6 +19,9 @@ export interface StudyRoomClientProps {
     userBadgeColor: string | null;
   };
 }
+
+/** Off / 15s / 30s / 1m / 5m — the presets an admin actually reaches for. */
+const COOLDOWN_PRESETS = [0, 15, 30, 60, 300];
 
 function formatTime(iso: string): string {
   try {
@@ -42,6 +45,14 @@ function formatDateHeading(iso: string): string {
   }
 }
 
+function countdownLabel(seconds: number): string {
+  if (seconds <= 0) return "";
+  if (seconds < 60) return `${seconds}s`;
+  const m = Math.floor(seconds / 60);
+  const s = seconds % 60;
+  return s ? `${m}m ${s}s` : `${m}m`;
+}
+
 export default function StudyRoomClient({
   rooms,
   initialRoomSlug,
@@ -61,6 +72,23 @@ export default function StudyRoomClient({
   const [showSearch, setShowSearch] = useState(false);
   const [mobileShowList, setMobileShowList] = useState(false);
 
+  // Moderation: what the server says about MY ability to post here, plus the
+  // per-room cooldown the admin set (kept local so the panel edits instantly).
+  const [status, setStatus] = useState<StudyRoomPostStatus>({ ok: true });
+  const [cooldownSeconds, setCooldownSeconds] = useState(0);
+  const [waitLeft, setWaitLeft] = useState(0);
+  const [showModPanel, setShowModPanel] = useState(false);
+  const [savingCooldown, setSavingCooldown] = useState(false);
+  const [mutingUser, setMutingUser] = useState<StudyRoomMessage | null>(null);
+  const [muteNote, setMuteNote] = useState("");
+  const [muteScope, setMuteScope] = useState<"room" | "all">("room");
+  const [muteMinutes, setMuteMinutes] = useState<number>(0);
+  const [muting, setMuting] = useState(false);
+  // Live mutes, so a mute can always be lifted from the same panel.
+  const [mutes, setMutes] = useState<StudyRoomMute[]>([]);
+  const [loadingMutes, setLoadingMutes] = useState(false);
+  const [unmuting, setUnmuting] = useState<string | null>(null);
+
   const feedEndRef = useRef<HTMLDivElement>(null);
 
   const activeRoom = useMemo(
@@ -72,6 +100,36 @@ export default function StudyRoomClient({
   useEffect(() => {
     feedEndRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages.length, activeSlug]);
+
+  // Pick the room's saved cooldown up whenever the room changes.
+  useEffect(() => {
+    setCooldownSeconds(activeRoom?.cooldown_seconds ?? 0);
+    setStatus({ ok: true });
+    setWaitLeft(0);
+    setErrorMsg(null);
+    setShowModPanel(false);
+  }, [activeRoom?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // A cooldown answer is a countdown, not a dead button: tick it down locally
+  // so the composer re-enables itself without waiting for the next poll.
+  useEffect(() => {
+    if (status.ok || status.code !== "cooldown") {
+      setWaitLeft(0);
+      return;
+    }
+    setWaitLeft(Math.max(0, status.retry_after ?? 0));
+    const id = setInterval(() => {
+      setWaitLeft((s) => {
+        if (s <= 1) {
+          clearInterval(id);
+          setStatus({ ok: true });
+          return 0;
+        }
+        return s - 1;
+      });
+    }, 1000);
+    return () => clearInterval(id);
+  }, [status]);
 
   // Load messages when switching room, then poll — but only while the tab is on
   // screen, and slowly once the room goes quiet.
@@ -127,9 +185,18 @@ export default function StudyRoomClient({
           cache: "no-store",
         });
         if (!res.ok) return;
-        const data = (await res.json()) as { messages?: StudyRoomMessage[] };
+        const data = (await res.json()) as {
+          messages?: StudyRoomMessage[];
+          status?: StudyRoomPostStatus;
+        };
         if (!cancelled && Array.isArray(data.messages)) {
           setMessages(data.messages);
+        }
+        if (!cancelled && data.status) {
+          setStatus(data.status);
+          if (typeof data.status.cooldown_seconds === "number") {
+            setCooldownSeconds(data.status.cooldown_seconds);
+          }
         }
       } catch {
         /* ignore transient poll error */
@@ -187,6 +254,8 @@ export default function StudyRoomClient({
     if (!activeRoom) return;
     const text = draft.trim();
     if (!text || sending) return;
+    // Never let a click outrun the server's answer.
+    if (!status.ok || waitLeft > 0) return;
 
     setSending(true);
     setErrorMsg(null);
@@ -196,7 +265,13 @@ export default function StudyRoomClient({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ room_id: activeRoom.id, body: text }),
       });
-      const json = (await res.json()) as { ok?: boolean; messages?: StudyRoomMessage[]; error?: string };
+      const json = (await res.json()) as {
+        ok?: boolean;
+        messages?: StudyRoomMessage[];
+        status?: StudyRoomPostStatus;
+        error?: string;
+      };
+      if (json.status) setStatus(json.status);
       if (!res.ok) {
         throw new Error(json.error || "Could not send message");
       }
@@ -223,6 +298,99 @@ export default function StudyRoomClient({
       }
     } catch {
       /* ignore */
+    }
+  };
+
+  const saveCooldown = async (seconds: number) => {
+    if (!activeRoom) return;
+    const before = cooldownSeconds;
+    setCooldownSeconds(seconds);
+    setSavingCooldown(true);
+    setErrorMsg(null);
+    try {
+      const res = await fetch("/api/admin", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "set_room_cooldown",
+          payload: { room_id: activeRoom.id, cooldown_seconds: seconds },
+        }),
+      });
+      const json = (await res.json()) as { ok?: boolean; error?: string };
+      if (!res.ok) throw new Error(json.error || "Could not save the cooldown");
+    } catch (e) {
+      setCooldownSeconds(before);
+      setErrorMsg(e instanceof Error ? e.message : "Could not save the cooldown");
+    } finally {
+      setSavingCooldown(false);
+    }
+  };
+
+  const submitMute = async () => {
+    if (!mutingUser || !activeRoom) return;
+    setMuting(true);
+    setErrorMsg(null);
+    try {
+      const res = await fetch("/api/admin", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "mute_study_room_user",
+          payload: {
+            user_id: mutingUser.user_id,
+            room_id: muteScope === "all" ? null : activeRoom.id,
+            minutes: muteMinutes > 0 ? muteMinutes : null,
+            reason: muteNote.trim() || null,
+          },
+        }),
+      });
+      const json = (await res.json()) as { ok?: boolean; error?: string };
+      if (!res.ok) throw new Error(json.error || "Could not mute that student");
+      setMutingUser(null);
+      setMuteNote("");
+      setMuteMinutes(0);
+      setMuteScope("room");
+      // Show it landed, and keep the panel's list honest.
+      await loadMutes();
+      setShowModPanel(true);
+    } catch (e) {
+      setErrorMsg(e instanceof Error ? e.message : "Could not mute that student");
+    } finally {
+      setMuting(false);
+    }
+  };
+
+  const loadMutes = async () => {
+    if (!currentUser.isAdmin) return;
+    setLoadingMutes(true);
+    try {
+      const res = await fetch("/api/study-room?mutes=1", { cache: "no-store" });
+      if (!res.ok) return;
+      const json = (await res.json()) as { mutes?: StudyRoomMute[] };
+      setMutes(Array.isArray(json.mutes) ? json.mutes : []);
+    } catch {
+      /* ignore */
+    } finally {
+      setLoadingMutes(false);
+    }
+  };
+
+  const unmute = async (muteId: string) => {
+    setUnmuting(muteId);
+    setErrorMsg(null);
+    try {
+      const res = await fetch("/api/admin", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "unmute_study_room_user", payload: { mute_id: muteId } }),
+      });
+      const json = (await res.json()) as { ok?: boolean; error?: string };
+      if (!res.ok) throw new Error(json.error || "Could not unmute");
+      setMutes((prev) => prev.filter((m) => m.id !== muteId));
+    } catch (e) {
+      setErrorMsg(e instanceof Error ? e.message : "Could not unmute");
+    } finally {
+      setUnmuting(null);
     }
   };
 
@@ -374,6 +542,14 @@ export default function StudyRoomClient({
                     <span className="h-1.5 w-1.5 rounded-full bg-[#22c55e]" />
                     Open room
                   </span>
+                  {cooldownSeconds > 0 && (
+                    <span
+                      className="inline-flex items-center gap-1 rounded-full bg-[#fef9c3] px-2 py-0.5 text-[10px] font-extrabold text-[#b45309]"
+                      title="Students must wait this long between their own messages here"
+                    >
+                      ⏳ {countdownLabel(cooldownSeconds)} cooldown
+                    </span>
+                  )}
                 </div>
                 <p className="truncate text-xs text-[#5c7863]">
                   {activeRoom?.subtitle || "Every major. Everyone welcome."}
@@ -382,6 +558,24 @@ export default function StudyRoomClient({
             </div>
 
             <div className="flex items-center gap-2">
+              {currentUser.isAdmin && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    const next = !showModPanel;
+                    setShowModPanel(next);
+                    if (next) void loadMutes();
+                  }}
+                  aria-expanded={showModPanel}
+                  className={`rounded-xl border px-3 py-1.5 text-xs font-bold transition ${
+                    showModPanel
+                      ? "border-[#ca8a04] bg-[#fffbeb] text-[#92400e]"
+                      : "border-[#d9e6d3] bg-[#f6faf4] text-[#b45309] hover:border-[#ca8a04]"
+                  }`}
+                >
+                  🛡️ Room rules{mutes.length > 0 ? ` · ${mutes.length} muted` : ""}
+                </button>
+              )}
               <button
                 type="button"
                 onClick={() => setShowSearch((s) => !s)}
@@ -397,6 +591,118 @@ export default function StudyRoomClient({
               </Link>
             </div>
           </div>
+
+          {/* Admin: cooldown for THIS room. Mutes are on each message (🔇 Mute). */}
+          {currentUser.isAdmin && showModPanel && (
+            <div className="border-b border-[#f3e3b8] bg-[#fffdf5] px-5 py-3.5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <div className="text-xs font-black uppercase tracking-wider text-[#92400e]">
+                    🛡️ Slow-mode cooldown — {activeRoom?.title}
+                  </div>
+                  <p className="mt-0.5 text-[11px] text-[#5c7863]">
+                    After a student sends a message here, they wait this long before their next one. Other rooms are
+                    unaffected. To silence one student, hover their message and press <strong>🔇 Mute</strong>.
+                  </p>
+                </div>
+                {savingCooldown && (
+                  <span className="rounded-full bg-[#fef9c3] px-2.5 py-0.5 text-[10px] font-black uppercase text-[#92400e]">
+                    Saving…
+                  </span>
+                )}
+              </div>
+              <div className="mt-2.5 flex flex-wrap gap-2">
+                {COOLDOWN_PRESETS.map((s) => {
+                  const on = cooldownSeconds === s;
+                  return (
+                    <button
+                      key={s}
+                      type="button"
+                      disabled={savingCooldown}
+                      onClick={() => void saveCooldown(s)}
+                      aria-pressed={on}
+                      className={`rounded-xl px-3.5 py-2 text-xs font-extrabold transition disabled:opacity-50 ${
+                        on
+                          ? "bg-[#16331f] text-white shadow-sm"
+                          : "border border-[#f3e3b8] bg-white text-[#92400e] hover:border-[#ca8a04]"
+                      }`}
+                    >
+                      {s === 0 ? "Off" : countdownLabel(s)}
+                    </button>
+                  );
+                })}
+              </div>
+              <div className="mt-2.5 flex items-center gap-2">
+                <label htmlFor="custom-cooldown" className="text-[11px] font-bold text-[#5c7863]">
+                  Custom (seconds):
+                </label>
+                <input
+                  id="custom-cooldown"
+                  type="number"
+                  min={0}
+                  max={3600}
+                  step={5}
+                  defaultValue={cooldownSeconds}
+                  onBlur={(e) => {
+                    const n = Math.min(3600, Math.max(0, Math.round(Number(e.target.value) || 0)));
+                    if (n !== cooldownSeconds) void saveCooldown(n);
+                  }}
+                  className="input-warm w-24 py-1.5 text-xs font-bold"
+                />
+              </div>
+
+              {/* Every live mute, with the button that ends it. */}
+              <div className="mt-4 border-t border-[#f3e3b8] pt-3">
+                <div className="mb-2 text-xs font-black uppercase tracking-wider text-[#92400e]">
+                  🔇 Muted students ({mutes.length})
+                </div>
+                {loadingMutes ? (
+                  <p className="text-xs text-[#5c7863]">Loading…</p>
+                ) : mutes.length === 0 ? (
+                  <p className="text-xs text-[#5c7863]">
+                    Nobody is muted. Hover a student&apos;s message and press <strong>🔇 Mute</strong> to silence them.
+                  </p>
+                ) : (
+                  <div className="space-y-1.5">
+                    {mutes.map((m) => (
+                      <div
+                        key={m.id}
+                        className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#f3e3b8] bg-white px-3 py-2"
+                      >
+                        <div className="min-w-0">
+                          <div className="truncate text-xs font-extrabold text-[#16331f]">
+                            {m.display_name}
+                            <span className="ml-1.5 rounded-full bg-[#fef9c3] px-2 py-0.5 text-[10px] font-bold text-[#92400e]">
+                              {m.room_title}
+                            </span>
+                          </div>
+                          <div className="text-[11px] text-[#5c7863]">
+                            {m.muted_until
+                              ? `Until ${new Date(m.muted_until).toLocaleString("en-PH", {
+                                  month: "short",
+                                  day: "numeric",
+                                  hour: "numeric",
+                                  minute: "2-digit",
+                                })}`
+                              : "Until you unmute them"}
+                            {m.reason ? ` · “${m.reason}”` : ""}
+                          </div>
+                        </div>
+                        <button
+                          type="button"
+                          disabled={unmuting === m.id}
+                          onClick={() => void unmute(m.id)}
+                          className="shrink-0 rounded-lg bg-[#dcfce7] px-2.5 py-1.5 text-xs font-extrabold text-[#15803d] hover:bg-[#bbf7d0] disabled:opacity-50"
+                        >
+                          {unmuting === m.id ? "Lifting…" : "Unmute"}
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
 
           {/* Search bar if toggled */}
           {showSearch && (
@@ -476,6 +782,21 @@ export default function StudyRoomClient({
                           <span className="text-[11px] font-semibold text-[#94a896]">
                             {formatTime(msg.created_at)}
                           </span>
+                          {currentUser.isAdmin && !msg.is_me && !msg.is_admin && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setMutingUser(msg);
+                                setMuteNote("");
+                                setMuteMinutes(0);
+                                setMuteScope("room");
+                              }}
+                              className="hidden text-[10px] font-bold text-[#b45309] hover:underline group-hover:inline"
+                              title={`Mute ${msg.display_name} in this room`}
+                            >
+                              🔇 Mute
+                            </button>
+                          )}
                           {(msg.is_me || currentUser.isAdmin) && (
                             <button
                               type="button"
@@ -515,31 +836,73 @@ export default function StudyRoomClient({
                 {errorMsg}
               </div>
             )}
-            <div className="flex items-end gap-2.5">
-              <textarea
-                rows={2}
-                value={draft}
-                onChange={(e) => setDraft(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter" && !e.shiftKey) {
-                    e.preventDefault();
-                    handleSend();
-                  }
-                }}
-                placeholder={`Message ${activeRoom?.title || "Study Room"}...`}
-                className="input-warm min-h-[44px] flex-1 resize-none py-2.5 text-sm"
-              />
-              <button
-                type="button"
-                disabled={sending || !draft.trim()}
-                onClick={handleSend}
-                className="btn-primary h-11 shrink-0 px-5 text-sm font-extrabold"
-              >
-                {sending ? "Sending…" : "Send →"}
-              </button>
-            </div>
+
+            {/* Muted: say it plainly and replace the box, don't just grey it out. */}
+            {status.code === "muted" ? (
+              <div className="flex items-start gap-3 rounded-2xl border-2 border-[#fecaca] bg-[#fef2f2] px-4 py-3">
+                <span className="text-xl">🔇</span>
+                <div className="min-w-0">
+                  <div className="text-sm font-black text-[#991b1b]">
+                    You are muted in this room
+                  </div>
+                  <p className="mt-0.5 text-xs text-[#7f1d1d]">
+                    {status.muted_until
+                      ? `You can post again on ${new Date(status.muted_until).toLocaleString("en-PH", {
+                          month: "short",
+                          day: "numeric",
+                          hour: "numeric",
+                          minute: "2-digit",
+                        })}.`
+                      : "An admin muted you here. Message a coach or admin to ask why."}
+                    {status.reason ? ` Reason: “${status.reason}”` : ""}
+                  </p>
+                </div>
+              </div>
+            ) : (
+              <>
+                {waitLeft > 0 && (
+                  <div className="mb-2 flex items-center gap-2 rounded-xl border border-[#fde68a] bg-[#fffbeb] px-3 py-2 text-xs font-bold text-[#92400e]">
+                    <span>⏳</span>
+                    <span>
+                      Cooldown — you can send again in <strong>{countdownLabel(waitLeft)}</strong>.
+                    </span>
+                  </div>
+                )}
+                <div className="flex items-end gap-2.5">
+                  <textarea
+                    rows={2}
+                    value={draft}
+                    onChange={(e) => setDraft(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" && !e.shiftKey) {
+                        e.preventDefault();
+                        handleSend();
+                      }
+                    }}
+                    placeholder={
+                      waitLeft > 0
+                        ? `Wait ${countdownLabel(waitLeft)} before your next message…`
+                        : `Message ${activeRoom?.title || "Study Room"}...`
+                    }
+                    className="input-warm min-h-[44px] flex-1 resize-none py-2.5 text-sm"
+                  />
+                  <button
+                    type="button"
+                    disabled={sending || !draft.trim() || waitLeft > 0}
+                    onClick={handleSend}
+                    className="btn-primary h-11 shrink-0 px-5 text-sm font-extrabold disabled:opacity-50"
+                  >
+                    {sending ? "Sending…" : waitLeft > 0 ? `⏳ ${countdownLabel(waitLeft)}` : "Send →"}
+                  </button>
+                </div>
+              </>
+            )}
+
             <div className="mt-1.5 flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#5c7863]">
-              <span>Shift + Enter for a new line · Keep it kind and study-related.</span>
+              <span>
+                Shift + Enter for a new line · Keep it kind and study-related.
+                {cooldownSeconds > 0 && ` · ⏳ One message every ${countdownLabel(cooldownSeconds)} here.`}
+              </span>
               {(currentUser.userLabel || currentUser.isAdmin) && (
                 <span className="flex items-center gap-1.5">
                   <span>Posting with badge:</span>
@@ -555,6 +918,117 @@ export default function StudyRoomClient({
           </div>
         </div>
       </div>
+
+      {/* Admin: mute one student */}
+      {mutingUser && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+          <div className="w-full max-w-md rounded-2xl border-2 border-[#f3e3b8] bg-white p-5 shadow-2xl">
+            <div className="mb-1 flex items-center gap-2">
+              <span className="text-xl">🔇</span>
+              <h3 className="text-base font-black text-[#16331f]">
+                Mute {mutingUser.display_name}
+              </h3>
+            </div>
+            <p className="mb-4 text-xs text-[#5c7863]">
+              They will not be able to post while the mute lasts. They can still read every room.
+            </p>
+
+            <div className="mb-3">
+              <div className="mb-1.5 text-[11px] font-extrabold uppercase tracking-wider text-[#5c7863]">
+                Where
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={() => setMuteScope("room")}
+                  aria-pressed={muteScope === "room"}
+                  className={`rounded-xl px-3 py-2 text-xs font-extrabold transition ${
+                    muteScope === "room"
+                      ? "bg-[#16331f] text-white"
+                      : "border border-[#d9e6d3] bg-white text-[#3d5c44]"
+                  }`}
+                >
+                  This room only
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setMuteScope("all")}
+                  aria-pressed={muteScope === "all"}
+                  className={`rounded-xl px-3 py-2 text-xs font-extrabold transition ${
+                    muteScope === "all"
+                      ? "bg-[#16331f] text-white"
+                      : "border border-[#d9e6d3] bg-white text-[#3d5c44]"
+                  }`}
+                >
+                  Every room
+                </button>
+              </div>
+            </div>
+
+            <div className="mb-3">
+              <div className="mb-1.5 text-[11px] font-extrabold uppercase tracking-wider text-[#5c7863]">
+                How long
+              </div>
+              <div className="flex flex-wrap gap-2">
+                {[
+                  { v: 0, label: "Until I unmute" },
+                  { v: 10, label: "10 min" },
+                  { v: 60, label: "1 hour" },
+                  { v: 1440, label: "1 day" },
+                ].map((o) => (
+                  <button
+                    key={o.v}
+                    type="button"
+                    onClick={() => setMuteMinutes(o.v)}
+                    aria-pressed={muteMinutes === o.v}
+                    className={`rounded-xl px-3 py-1.5 text-xs font-extrabold transition ${
+                      muteMinutes === o.v
+                        ? "bg-[#16331f] text-white"
+                        : "border border-[#d9e6d3] bg-white text-[#3d5c44]"
+                    }`}
+                  >
+                    {o.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="mb-4">
+              <label
+                htmlFor="mute-reason"
+                className="mb-1.5 block text-[11px] font-extrabold uppercase tracking-wider text-[#5c7863]"
+              >
+                Reason (shown to the student)
+              </label>
+              <input
+                id="mute-reason"
+                className="input-warm text-xs"
+                value={muteNote}
+                onChange={(e) => setMuteNote(e.target.value)}
+                placeholder="e.g. Spamming the room — please keep it study-related."
+              />
+            </div>
+
+            <div className="flex gap-2">
+              <button
+                type="button"
+                onClick={() => setMutingUser(null)}
+                className="flex-1 rounded-xl border border-[#d9e6d3] px-4 py-2.5 text-xs font-bold text-[#5c7863]"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={muting}
+                onClick={() => void submitMute()}
+                className="flex-1 rounded-xl bg-[#991b1b] px-4 py-2.5 text-xs font-extrabold text-white hover:bg-[#7f1d1d] disabled:opacity-50"
+              >
+                {muting ? "Muting…" : "🔇 Mute"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

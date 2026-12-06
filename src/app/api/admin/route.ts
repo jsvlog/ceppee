@@ -521,6 +521,8 @@ export async function POST(request: NextRequest) {
           icon: ((payload.icon as string) || "").trim() || "💬",
           sort_order: Number(payload.sort_order) || 0,
           is_active: payload.is_active !== false,
+          // 0 = no cooldown. Capped at an hour so a typo cannot freeze a room.
+          cooldown_seconds: Math.min(3600, Math.max(0, Math.round(Number(payload.cooldown_seconds) || 0))),
         };
 
         const { error } = row.id
@@ -531,6 +533,61 @@ export async function POST(request: NextRequest) {
       }
       case "delete_study_room": {
         const { error } = await admin.from("study_rooms").delete().eq("id", payload.id);
+        if (error) throw error;
+        return NextResponse.json({ ok: true });
+      }
+
+      /* ---------- STUDY ROOM MODERATION (cooldown + mutes) ---------- */
+      case "set_room_cooldown": {
+        const roomId = String(payload.room_id || "");
+        if (!roomId) throw new Error("Missing study room");
+        const seconds = Math.min(3600, Math.max(0, Math.round(Number(payload.cooldown_seconds) || 0)));
+        const { error } = await admin
+          .from("study_rooms")
+          .update({ cooldown_seconds: seconds })
+          .eq("id", roomId);
+        if (error) throw error;
+        return NextResponse.json({ ok: true, cooldown_seconds: seconds });
+      }
+      case "mute_study_room_user": {
+        const target = String(payload.user_id || "");
+        if (!target) throw new Error("Missing user to mute");
+        // room_id null = muted in every room; minutes null = until unmute.
+        const roomId = payload.room_id ? String(payload.room_id) : null;
+        const minutes = Number(payload.minutes);
+        const mutedUntil = Number.isFinite(minutes) && minutes > 0
+          ? new Date(Date.now() + minutes * 60000).toISOString()
+          : null;
+        const reason = ((payload.reason as string) || "").trim().slice(0, 300) || null;
+
+        // One live mute per (user, room) — a second mute replaces the first so
+        // the list never accumulates duplicates for the same pair.
+        let clear = admin.from("study_room_mutes").delete().eq("user_id", target);
+        clear = roomId ? clear.eq("room_id", roomId) : clear.is("room_id", null);
+        const { error: clearError } = await clear;
+        if (clearError) throw clearError;
+
+        const { error } = await admin.from("study_room_mutes").insert({
+          user_id: target,
+          room_id: roomId,
+          muted_until: mutedUntil,
+          reason,
+          created_by: user.id,
+        });
+        if (error) throw error;
+        return NextResponse.json({ ok: true, muted_until: mutedUntil });
+      }
+      case "unmute_study_room_user": {
+        let q = admin.from("study_room_mutes").delete().eq("user_id", String(payload.user_id || ""));
+        if (payload.mute_id) {
+          q = admin.from("study_room_mutes").delete().eq("id", String(payload.mute_id));
+        } else if (payload.room_id) {
+          q = q.eq("room_id", String(payload.room_id));
+        } else {
+          // No room named = lift every mute on that student.
+          q = q.neq("user_id", "00000000-0000-0000-0000-000000000000");
+        }
+        const { error } = await q;
         if (error) throw error;
         return NextResponse.json({ ok: true });
       }

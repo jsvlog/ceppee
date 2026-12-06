@@ -68,6 +68,83 @@ test("study room client renders channels list, chat feed, composer, and user bad
   assert.match(room, /\/api\/study-room/);
 });
 
+test("study room moderation: cooldown + mute are enforced in SQL, not in the UI", () => {
+  const sql = read("supabase/study-room-moderation.sql");
+  // per-room cooldown column, mute table, and the one function both the API and
+  // the INSERT policy call
+  assert.match(sql, /add column if not exists cooldown_seconds/);
+  assert.match(sql, /create table if not exists public\.study_room_mutes/);
+  assert.match(sql, /create function public\.study_room_post_check\(p_room_id uuid\)/);
+  assert.match(sql, /study_room_post_check\(room_id\) ->> 'ok'/);
+  // an expired timed mute must not keep blocking
+  assert.match(sql, /m\.muted_until is null or m\.muted_until > now\(\)/);
+
+  const api = read("src/app/api/study-room/route.ts");
+  assert.match(api, /rpc\("study_room_post_check"/);
+  // the status rides along with every poll so the composer can disable itself
+  assert.match(api, /return NextResponse\.json\(\{ messages: messages \?\? \[\], status \}\)/);
+  assert.match(api, /code: status\.code/);
+
+  const room = read("src/app/(site)/study-room/StudyRoomClient.tsx");
+  // admin controls exist and are gated on isAdmin
+  assert.match(room, /currentUser\.isAdmin && showModPanel/);
+  assert.match(room, /set_room_cooldown/);
+  assert.match(room, /mute_study_room_user/);
+  assert.match(room, /unmute_study_room_user/);
+  // a muted student gets a plain explanation, not a dead composer
+  assert.match(room, /You are muted in this room/);
+  // and a cooldown is a visible countdown, not a silent failure
+  assert.match(room, /Cooldown — you can send again in/);
+
+  const admin = read("src/app/api/admin/route.ts");
+  for (const action of ["set_room_cooldown", "mute_study_room_user", "unmute_study_room_user"]) {
+    assert.match(admin, new RegExp(`case "${action}":`), `${action} must exist on the admin endpoint`);
+  }
+  // a room editor must not be able to write an absurd cooldown
+  assert.match(admin, /cooldown_seconds: Math\.min\(3600, Math\.max\(0/);
+});
+
+test("LET Mock Boards has no Quick Arena tab, and the timed papers stay reachable", () => {
+  const hub = read("src/components/study/TrackGameHub.tsx");
+  // the tab is CSE-only
+  assert.match(hub, /\.\.\.\(isCSE \? \[\{ id: "arena" as const/);
+  assert.match(hub, /\{isCSE && tab === "arena" && \(/);
+  // but the four timed full papers and the free sampler move onto the map
+  assert.match(hub, /\{isLET && regions\.length > 0 && mocks\.length > 0 && \(/);
+  assert.match(hub, /Full blueprint mocks/);
+  assert.match(hub, /Free sampler/);
+  const sidebar = read("src/components/AppSidebar.tsx");
+  assert.match(sidebar, /Campaign sets & timed papers/);
+});
+
+test("flashcards flip without scrolling and can be flipped back", () => {
+  const runner = read("src/components/study/StudyRunner.tsx");
+  // the flip control sits ABOVE the card, so it is never below the fold
+  const headerAt = runner.indexOf("<RunnerHeader");
+  const flipBtnAt = runner.indexOf("Flip to the answer");
+  const cardAt = runner.indexOf("className={`flip-card cursor-pointer");
+  assert.ok(headerAt > -1 && flipBtnAt > headerAt, "flip button must come after the header");
+  assert.ok(cardAt > flipBtnAt, "flip button must come BEFORE the card, not after it");
+  // flipping back is a real state toggle, not a one-way reveal
+  assert.match(runner, /const flip = \(\) => setRevealed\(\(r\) => !r\)/);
+  assert.match(runner, /Flip back to the question/);
+  // and it works by tapping the card and by keyboard
+  assert.match(runner, /onClick=\{flip\}/);
+  assert.match(runner, /e\.key === " " \|\| e\.key === "Enter"/);
+});
+
+test("drill folds the explanation and keeps Next on screen", () => {
+  const runner = read("src/components/study/StudyRunner.tsx");
+  // the rationale is behind a toggle so a long one cannot push Next away
+  assert.match(runner, /💡 Why\? ▼/);
+  assert.match(runner, /\{key\.explanation && showWhy\[q\.id\] && \(/);
+  // hotkeys are advertised on the page AND implemented
+  assert.match(runner, /F<\/kbd> flag/);
+  assert.match(runner, /else if \(k === "F"\) setFlagged/);
+  assert.match(runner, /W<\/kbd> why/);
+  assert.match(runner, /else if \(k === "W" && !isMock\) toggleWhy/);
+});
+
 test("admin panel includes Study Rooms management and User Badges / Labels", () => {
   const admin = read("src/app/(site)/admin/AdminClient.tsx");
   const api = read("src/app/api/admin/route.ts");
