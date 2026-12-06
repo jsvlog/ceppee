@@ -17,6 +17,18 @@ export default function ThemeSync() {
   useEffect(() => {
     let cancelled = false;
 
+    // Signed-out visitors used to hit this endpoint on every single page load just
+    // to be told 401 — one function invocation per page view, for nothing. The
+    // theme already lives in localStorage; the account only needs syncing once
+    // someone is actually signed in.
+    let signedIn = false;
+    try {
+      signedIn = document.cookie.split(";").some((c) => c.trim().startsWith("sb-"));
+    } catch {
+      signedIn = true; // cookies unreadable: fall back to the old behaviour
+    }
+    if (!signedIn) return;
+
     (async () => {
       try {
         const res = await fetch("/api/profile/theme", { cache: "no-store" });

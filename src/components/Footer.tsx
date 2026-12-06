@@ -33,31 +33,31 @@ export default function Footer() {
           <div>
             <h4 className="mb-3 text-sm font-bold uppercase tracking-wider text-[#5c7863]">Review</h4>
             <ul className="space-y-2 text-sm text-[#3d5c44]">
-              <li><Link href="/review/let" className="hover:text-[#ca8a04]">LET Review</Link></li>
-              <li><Link href="/review/cse" className="hover:text-[#15803d]">CSE Review</Link></li>
-              <li><Link href="/coaches" className="hover:text-[#d4af37]">Our Coaches</Link></li>
-              <li><Link href="/pricing" className="hover:text-[#16331f]">Pricing</Link></li>
+              <li><Link prefetch={false} href="/review/let" className="hover:text-[#ca8a04]">LET Review</Link></li>
+              <li><Link prefetch={false} href="/review/cse" className="hover:text-[#15803d]">CSE Review</Link></li>
+              <li><Link prefetch={false} href="/coaches" className="hover:text-[#d4af37]">Our Coaches</Link></li>
+              <li><Link prefetch={false} href="/pricing" className="hover:text-[#16331f]">Pricing</Link></li>
             </ul>
           </div>
 
           <div>
             <h4 className="mb-3 text-sm font-bold uppercase tracking-wider text-[#5c7863]">Support</h4>
             <ul className="space-y-2 text-sm text-[#3d5c44]">
-              <li><Link href="/#faq" className="hover:text-[#16331f]">FAQ</Link></li>
-              <li><Link href="/privacy" className="hover:text-[#16331f]">Privacy Policy</Link></li>
+              <li><Link prefetch={false} href="/#faq" className="hover:text-[#16331f]">FAQ</Link></li>
+              <li><Link prefetch={false} href="/privacy" className="hover:text-[#16331f]">Privacy Policy</Link></li>
               <li><a href="https://m.me/teacherceppee" target="_blank" rel="noopener noreferrer" className="hover:text-[#16331f]">Messenger</a></li>
-              <li><Link href="/login" className="hover:text-[#16331f]">Log in</Link></li>
+              <li><Link prefetch={false} href="/login" className="hover:text-[#16331f]">Log in</Link></li>
             </ul>
           </div>
         </div>
 
         <div className="mt-10 border-t border-[#d9e6d3] pt-6 text-center text-xs text-[#94a896]">
           <div className="mb-2 flex flex-wrap items-center justify-center gap-x-3 gap-y-1">
-            <Link href="/privacy" className="hover:text-[#16331f]">Privacy Policy</Link>
+            <Link prefetch={false} href="/privacy" className="hover:text-[#16331f]">Privacy Policy</Link>
             <span aria-hidden="true">·</span>
-            <Link href="/terms" className="hover:text-[#16331f]">Terms of Service</Link>
+            <Link prefetch={false} href="/terms" className="hover:text-[#16331f]">Terms of Service</Link>
             <span aria-hidden="true">·</span>
-            <Link href="/data-deletion" className="hover:text-[#16331f]">Delete my data</Link>
+            <Link prefetch={false} href="/data-deletion" className="hover:text-[#16331f]">Delete my data</Link>
           </div>
           © {new Date().getFullYear()} Teacher Ceppee Review · Made with ☀️ in the Philippines
         </div>

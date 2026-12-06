@@ -42,33 +42,33 @@ export default function Navbar({ user, isAdmin }: { user: { email?: string } | n
 
   const desktopLinks = (
     <>
-      <Link href={trackLink("LET")} className={linkCls(trackLink("LET"))}>
+      <Link prefetch={false} href={trackLink("LET")} className={linkCls(trackLink("LET"))}>
         LET Review
       </Link>
-      <Link href={trackLink("CSE")} className={linkCls(trackLink("CSE"))}>
+      <Link prefetch={false} href={trackLink("CSE")} className={linkCls(trackLink("CSE"))}>
         CSE Review
       </Link>
-      <Link href="/read" className={linkCls("/read")}>
+      <Link prefetch={false} href="/read" className={linkCls("/read")}>
         Reading Materials
       </Link>
       {user && (
-        <Link href="/leaderboard" className={linkCls("/leaderboard")}>
+        <Link prefetch={false} href="/leaderboard" className={linkCls("/leaderboard")}>
           Leaderboard
         </Link>
       )}
-      <Link href="/coaches" className={linkCls("/coaches")}>
+      <Link prefetch={false} href="/coaches" className={linkCls("/coaches")}>
         Coaches
       </Link>
-      <Link href="/pricing" className={linkCls("/pricing")}>
+      <Link prefetch={false} href="/pricing" className={linkCls("/pricing")}>
         Pricing
       </Link>
       {user && (
-        <Link href="/dashboard" className={linkCls("/dashboard")}>
+        <Link prefetch={false} href="/dashboard" className={linkCls("/dashboard")}>
           Dashboard
         </Link>
       )}
       {isAdmin && (
-        <Link href="/admin" className={linkCls("/admin")}>
+        <Link prefetch={false} href="/admin" className={linkCls("/admin")}>
           Admin
         </Link>
       )}
@@ -89,10 +89,10 @@ export default function Navbar({ user, isAdmin }: { user: { email?: string } | n
   ) : (
     <div className="flex items-center gap-3">
       <ThemeToggle />
-      <Link href="/login" className="rounded-xl px-4 py-2 text-sm font-semibold text-[#3d5c44] transition hover:text-[#16331f]">
+      <Link prefetch={false} href="/login" className="rounded-xl px-4 py-2 text-sm font-semibold text-[#3d5c44] transition hover:text-[#16331f]">
         Log in
       </Link>
-      <Link href="/login?mode=signup" className="btn-primary px-5 py-2.5 text-sm">
+      <Link prefetch={false} href="/login?mode=signup" className="btn-primary px-5 py-2.5 text-sm">
         Start reviewing
       </Link>
     </div>
@@ -102,7 +102,7 @@ export default function Navbar({ user, isAdmin }: { user: { email?: string } | n
     <>
       <nav className="sticky top-0 z-50 border-b border-[#d9e6d3]/80 bg-[#f6faf4]/85 backdrop-blur-md">
         <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4 sm:px-6 lg:px-8">
-          <Link href="/" className="flex items-center gap-2.5">
+          <Link prefetch={false} href="/" className="flex items-center gap-2.5">
             <LogoMark size="sm" />
             <span className="text-lg font-extrabold tracking-tight text-[#16331f]">
               Teacher Ceppee<span className="gradient-text"> Review</span>
@@ -154,10 +154,10 @@ export default function Navbar({ user, isAdmin }: { user: { email?: string } | n
                 </>
               ) : (
                 <div className="flex flex-col gap-2">
-                  <Link href="/login" className="rounded-xl border border-[#d9e6d3] px-4 py-2.5 text-center text-sm font-semibold">
+                  <Link prefetch={false} href="/login" className="rounded-xl border border-[#d9e6d3] px-4 py-2.5 text-center text-sm font-semibold">
                     Log in
                   </Link>
-                  <Link href="/login?mode=signup" className="btn-primary px-4 py-2.5 text-center text-sm">
+                  <Link prefetch={false} href="/login?mode=signup" className="btn-primary px-4 py-2.5 text-center text-sm">
                     Start reviewing
                   </Link>
                 </div>

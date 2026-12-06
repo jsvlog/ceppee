@@ -293,6 +293,7 @@ export default function AppSidebar({
     if (isCollapsed) {
       return (
         <Link
+          prefetch={false}
           key={item.href}
           href={item.href}
           title={item.label}
@@ -316,6 +317,7 @@ export default function AppSidebar({
 
     return (
       <Link
+        prefetch={false}
         key={item.href}
         href={item.href}
         className={`group flex items-center gap-3 rounded-xl px-2.5 py-2 text-sm transition ${
@@ -365,6 +367,7 @@ export default function AppSidebar({
                 »
               </button>
               <Link
+                prefetch={false}
                 href="/dashboard"
                 title={`${firstName}'s study desk`}
                 className="flex h-11 w-11 items-center justify-center rounded-2xl border border-[#d9e6d3] bg-gradient-to-br from-[#dcfce7] via-[#f0fdf4] to-[#fef9c3] shadow-sm transition hover:border-[#16a34a]"
@@ -373,6 +376,7 @@ export default function AppSidebar({
               </Link>
               {activeSubs.length === 0 && !isAdmin && (
                 <Link
+                  prefetch={false}
                   href="/pricing"
                   title="Unlock Full Pass — from ₱299"
                   className="flex h-10 w-11 items-center justify-center rounded-2xl border border-[#eab308] bg-[#fffbeb] text-base shadow-sm transition hover:border-[#16a34a]"
@@ -383,7 +387,7 @@ export default function AppSidebar({
             </div>
           ) : (
             <div className="mb-4 flex items-center justify-between gap-2 px-1">
-              <Link href="/dashboard" className="flex min-w-0 items-center gap-2.5">
+              <Link prefetch={false} href="/dashboard" className="flex min-w-0 items-center gap-2.5">
                 <LogoMark size="sm" />
                 <span className="truncate text-sm font-black tracking-tight text-[#16331f]">
                   Teacher Ceppee<span className="gradient-text"> Review</span>
@@ -444,6 +448,7 @@ export default function AppSidebar({
           {/* Upgrade / Pass CTA Pill */}
           {!isCollapsed && activeSubs.length === 0 && !isAdmin && (
             <Link
+              prefetch={false}
               href="/pricing"
               className="mb-4 flex items-center justify-between rounded-xl border border-[#eab308] bg-[#fffbeb] px-3 py-2 text-xs font-extrabold text-[#b45309] shadow-sm transition hover:border-[#16a34a] hover:bg-[#f0fdf4] hover:text-[#15803d]"
             >
@@ -476,6 +481,7 @@ export default function AppSidebar({
               {examGroups.map((g) => (
                 <div key={g.key} className="mb-3">
                   <Link
+                    prefetch={false}
                     href={g.href}
                     className={`mb-1 flex items-center gap-2 rounded-xl border px-2.5 py-1.5 text-[11px] font-black uppercase tracking-wider transition hover:brightness-[0.98] ${g.head}`}
                   >
@@ -663,6 +669,7 @@ export default function AppSidebar({
                 ☰
               </button>
               <Link
+                prefetch={false}
                 href="/study-room"
                 className="hidden items-center gap-1.5 rounded-full border border-[#d9e6d3] bg-white px-3 py-1 text-xs font-bold text-[#3d5c44] transition hover:border-[#16a34a] sm:inline-flex"
               >
@@ -674,6 +681,7 @@ export default function AppSidebar({
             {/* Right: Streak pill, Pass CTA, Study Room Popup Pill, Plan badge */}
             <div className="flex items-center gap-2">
               <Link
+                prefetch={false}
                 href={`/review/${trackSlug}`}
                 className="inline-flex items-center gap-1.5 rounded-full border border-[#d9e6d3] bg-white px-3 py-1.5 text-xs font-extrabold text-[#3d5c44] transition hover:border-[#ca8a04]"
               >
@@ -687,6 +695,7 @@ export default function AppSidebar({
 
               {activeSubs.length === 0 && !isAdmin && (
                 <Link
+                  prefetch={false}
                   href="/pricing"
                   className="btn-gold hidden items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-extrabold text-white sm:inline-flex"
                 >
@@ -734,6 +743,7 @@ export default function AppSidebar({
                       ) : (
                         recentChats.map((msg) => (
                           <Link
+                            prefetch={false}
                             key={msg.id}
                             href={`/study-room?room=${encodeURIComponent(msg.room_slug)}`}
                             className="block rounded-xl border border-[#e2ece0] bg-[#f6faf4] p-2.5 transition hover:border-[#16a34a]"
@@ -767,6 +777,7 @@ export default function AppSidebar({
                     </div>
 
                     <Link
+                      prefetch={false}
                       href="/study-room"
                       className="btn-primary mt-3 flex w-full items-center justify-center py-2.5 text-xs font-extrabold"
                     >
