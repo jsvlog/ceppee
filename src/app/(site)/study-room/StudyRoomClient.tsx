@@ -73,15 +73,59 @@ export default function StudyRoomClient({
     feedEndRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages.length, activeSlug]);
 
-  // Load messages when switching room + poll every 5s
+  // Load messages when switching room, then poll — but only while the tab is on
+  // screen, and slowly once the room goes quiet.
+  //
+  // A blind 5s interval never stops: a tab left open behind another window polls
+  // ~17,280 times a day, and every tick costs two Vercel function invocations
+  // (middleware hop + route). That is how a two-user site reached ~400k requests.
+  // So: no fetch while hidden, 20s cadence after 2 minutes without a click or a
+  // keystroke, and an immediate catch-up fetch the moment the tab comes back.
   useEffect(() => {
     if (!activeRoom) return;
+    const roomId = activeRoom.id;
     let cancelled = false;
+    let inFlight = false;
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    let lastActiveAt = Date.now();
 
-    const fetchMessages = async (showSpinner = false) => {
+    const ACTIVE_MS = 5000;
+    const IDLE_MS = 20000;
+    const IDLE_AFTER_MS = 2 * 60 * 1000;
+
+    function clearTimer() {
+      if (timer) {
+        clearTimeout(timer);
+        timer = null;
+      }
+    }
+
+    function nextDelay() {
+      return Date.now() - lastActiveAt < IDLE_AFTER_MS ? ACTIVE_MS : IDLE_MS;
+    }
+
+    function schedule() {
+      if (cancelled) return;
+      clearTimer();
+      timer = setTimeout(() => {
+        void poll(false);
+      }, nextDelay());
+    }
+
+    async function poll(showSpinner: boolean) {
+      if (cancelled) return;
+      // Nobody is looking: let the visibilitychange handler restart the chain.
+      if (document.visibilityState !== "visible") return;
+      if (inFlight) {
+        schedule();
+        return;
+      }
+      inFlight = true;
       if (showSpinner) setLoadingRoom(true);
       try {
-        const res = await fetch(`/api/study-room?room_id=${encodeURIComponent(activeRoom.id)}`);
+        const res = await fetch(`/api/study-room?room_id=${encodeURIComponent(roomId)}`, {
+          cache: "no-store",
+        });
         if (!res.ok) return;
         const data = (await res.json()) as { messages?: StudyRoomMessage[] };
         if (!cancelled && Array.isArray(data.messages)) {
@@ -90,17 +134,41 @@ export default function StudyRoomClient({
       } catch {
         /* ignore transient poll error */
       } finally {
+        inFlight = false;
         if (!cancelled && showSpinner) setLoadingRoom(false);
+        schedule();
       }
-    };
+    }
+
+    function onVisibilityChange() {
+      if (cancelled) return;
+      if (document.visibilityState === "visible") {
+        lastActiveAt = Date.now();
+        clearTimer();
+        void poll(false);
+      } else {
+        // Stop the chain entirely; no timer keeps ticking in a hidden tab.
+        clearTimer();
+      }
+    }
+
+    function onActivity() {
+      lastActiveAt = Date.now();
+    }
 
     // Fetch immediately on room change
-    fetchMessages(true);
+    void poll(true);
 
-    const timer = setInterval(() => fetchMessages(false), 5000);
+    document.addEventListener("visibilitychange", onVisibilityChange);
+    window.addEventListener("pointerdown", onActivity, { passive: true });
+    window.addEventListener("keydown", onActivity, { passive: true });
+
     return () => {
       cancelled = true;
-      clearInterval(timer);
+      clearTimer();
+      document.removeEventListener("visibilitychange", onVisibilityChange);
+      window.removeEventListener("pointerdown", onActivity);
+      window.removeEventListener("keydown", onActivity);
     };
   }, [activeRoom?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
