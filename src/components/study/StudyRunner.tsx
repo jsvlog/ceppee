@@ -370,18 +370,39 @@ export default function StudyRunner(props: StudyRunnerProps) {
           progress={((index + 1) / Math.max(1, deck.length)) * 100}
         />
 
-        {/* One control row, pinned under the header: the flip button is always in
-            the same place instead of at the bottom of a long card. */}
-        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+        {/* One control row, pinned under the header: the flip button, and — once the
+            answer is up — both mark buttons beside it, so marking never needs a scroll
+            to the bottom of a long card. */}
+        <div className="mb-3 flex flex-wrap items-center gap-2">
           <button
             type="button"
             onClick={flip}
-            className="btn-arcade-gold px-6 py-3 text-sm"
+            className="btn-arcade-gold px-4 py-2.5 text-sm sm:px-6 sm:py-3"
             aria-label={revealed ? "Flip back to the question" : "Flip to see the answer"}
           >
             {revealed ? "↩ Flip back to the question" : "🃏 Flip to the answer"}
           </button>
-          <span className="text-[11px] font-bold text-[#94a896]">
+
+          {revealed && (
+            <>
+              <button
+                type="button"
+                onClick={() => markCard(true)}
+                className="btn-arcade-green px-4 py-2.5 text-sm sm:px-6"
+              >
+                ✅ I know this (+{10 * comboMultiplier(streak + 1)} XP)
+              </button>
+              <button
+                type="button"
+                onClick={() => markCard(false)}
+                className="btn-arcade-surface border-[#f59e0b] bg-[#fffbeb] px-4 py-2.5 text-sm text-[#b45309] sm:px-6"
+              >
+                🔁 I don’t know — review again
+              </button>
+            </>
+          )}
+
+          <span className="ml-auto text-[11px] font-bold text-[#94a896]">
             Tap the card · <kbd className="rounded border border-[#d9e6d3] bg-white px-1.5 py-0.5 font-mono">Space</kbd>{" "}
             {revealed ? "to flip back · 1 = I know it · 2 = I don’t know" : "to flip"}
           </span>
@@ -465,28 +486,10 @@ export default function StudyRunner(props: StudyRunnerProps) {
               )}
 
               <p className="mt-4 text-center text-xs font-semibold text-[#94a896]">
-                Not sure? Tap the card to look at the question again — then mark it below.
+                Not sure? Tap the card to look at the question again — then mark it at the top.
               </p>
             </div>
           </div>
-        </div>
-
-        {/* Marking only appears once the answer is up. Before that the row holds
-            nothing, which is why the flip button had to move to the top. */}
-        <div className="mt-4 min-h-[56px]">
-          {revealed && (
-            <div className="flex flex-col gap-3 sm:flex-row sm:justify-center">
-              <button onClick={() => markCard(true)} className="btn-arcade-green px-8 py-3.5 text-sm">
-                ✅ I know this (+{10 * comboMultiplier(streak + 1)} XP)
-              </button>
-              <button
-                onClick={() => markCard(false)}
-                className="btn-arcade-surface border-[#f59e0b] bg-[#fffbeb] px-8 py-3.5 text-sm text-[#b45309]"
-              >
-                🔁 I don’t know — review again
-              </button>
-            </div>
-          )}
         </div>
       </div>
     );
