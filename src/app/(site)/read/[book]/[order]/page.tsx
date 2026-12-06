@@ -81,10 +81,12 @@ export default async function ReaderPage({
   ]);
 
   const { user, subs, isAdmin } = userCtx;
-  const subscribed = isAdmin || hasActiveSub(subs, "LET");
 
   if (!bookRes.data) notFound();
   const book = bookRes.data as Book;
+  // The book's own exam decides the pass — a LET pass never opens CSE notes.
+  const track = (book.track ?? (book.slug.startsWith("cse-") ? "CSE" : "LET")) as "CSE" | "LET";
+  const subscribed = isAdmin || hasActiveSub(subs, track);
 
   // RLS decides: a locked section simply is not returned.
   const { data: secRow } = await supabase
@@ -115,7 +117,7 @@ export default async function ReaderPage({
         </h1>
         <p className="mb-6 text-sm text-[#5c7863]">
           {user
-            ? `${book.title} has ${book.section_count} sections. The first one is free — the rest come with a LET subscription.`
+            ? `${book.title} has ${book.section_count} sections. The first one is free — the rest come with a ${track} pass.`
             : "Log in to keep your place. The first section of every book is free."}
         </p>
         <div className="flex flex-wrap justify-center gap-3">

@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { getUserContext, hasActiveSub } from "@/lib/queries";
+import { shelfHref } from "@/lib/reading";
 
 export const dynamic = "force-dynamic";
 
@@ -10,6 +11,7 @@ type Book = {
   id: string;
   title: string;
   slug: string;
+  track: "CSE" | "LET";
   subject: string;
   specialization: string | null;
   level: string;
@@ -56,10 +58,12 @@ export default async function BookPage({ params }: { params: Promise<{ book: str
   ]);
 
   const { subs, isAdmin } = userCtx;
-  const subscribed = isAdmin || hasActiveSub(subs, "LET");
 
   if (!bookRes.data) notFound();
   const book = bookRes.data as Book;
+  // A book is unlocked by ITS OWN exam's pass — a LET pass never opens CSE notes.
+  const track = (book.track ?? (book.slug.startsWith("cse-") ? "CSE" : "LET")) as "CSE" | "LET";
+  const subscribed = isAdmin || hasActiveSub(subs, track);
   const tocData = tocRes.data;
   const accessData = accessRes.data;
   const doneRows = doneRes.data;
@@ -88,8 +92,11 @@ export default async function BookPage({ params }: { params: Promise<{ book: str
 
   return (
     <div className="mx-auto max-w-4xl px-4 py-12 sm:px-6 lg:px-8">
-      <Link href="/read" className="mb-6 inline-block text-sm font-semibold text-[#5c7863] hover:text-[#16331f]">
-        ← All reading materials
+      <Link
+        href={shelfHref(track)}
+        className="mb-6 inline-block text-sm font-semibold text-[#5c7863] hover:text-[#16331f]"
+      >
+        ← {track} reading materials
       </Link>
 
       <div className="mb-8">

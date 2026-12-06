@@ -8,6 +8,7 @@ import LogoMark from "@/components/LogoMark";
 import ThemeToggle from "@/components/ThemeToggle";
 import UserBadgePill from "@/components/UserBadgePill";
 import UserAvatar from "@/components/UserAvatar";
+import { shelfTrackFromPath } from "@/lib/reading";
 import type { RecentStudyChat, Subscription, Track } from "@/lib/types";
 
 export interface AppSidebarProps {
@@ -129,11 +130,10 @@ export default function AppSidebar({
     router.push(href);
   };
 
-  // The drawer used to carry ONE "Flashcards", ONE "Subject Drills" and ONE
-  // "Retry Mistakes" link, all pointing at whichever exam happened to be active
-  // — so a LET deck looked like it might be CSE. Each exam now has its own
-  // labelled group, and Reading Materials sits under LET because the shelf is
-  // LET-only.
+  // Each exam has its own labelled group, and each exam has its OWN reading
+  // shelf: /read holds the LET books, /read/cse holds the Civil Service ones.
+  // The drawer used to carry ONE "Reading Materials" link under LET that opened
+  // a page mixing both exams — a LET student scrolled past CSE notes.
   const dashboardItem: NavItem = {
     href: "/dashboard",
     label: "Dashboard",
@@ -178,8 +178,8 @@ export default function AppSidebar({
       label: "Reading Materials",
       sublabel: "LET notes · 15 books",
       icon: "📚",
-      iconBg: "bg-[#e0f2fe] text-[#0369a1]",
-      match: (p) => p.startsWith("/read"),
+      iconBg: "bg-[#fef9c3] text-[#b45309]",
+      match: (p) => shelfTrackFromPath(p) === "LET",
     },
   ];
 
@@ -212,6 +212,14 @@ export default function AppSidebar({
       icon: "🔁",
       iconBg: "bg-[#fee2e2] text-[#991b1b]",
       match: (p) => p.startsWith("/study/cse/mistakes"),
+    },
+    {
+      href: "/read/cse",
+      label: "Reading Materials",
+      sublabel: "CSE notes · 5 books",
+      icon: "📚",
+      iconBg: "bg-[#dcfce7] text-[#15803d]",
+      match: (p) => shelfTrackFromPath(p) === "CSE",
     },
   ];
 

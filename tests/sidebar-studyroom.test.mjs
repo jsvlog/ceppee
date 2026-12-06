@@ -34,8 +34,10 @@ test("left drawer groups the tools under a labelled LET group and a CSE group", 
   // the group headers name the exam in full
   assert.match(sidebar, /Licensure Exam for Teachers/);
   assert.match(sidebar, /Civil Service Exam/);
-  // Reading Materials belongs to LET (the shelf is LET-only)
+  // Each exam keeps its own reading shelf: /read holds LET books, /read/cse holds CSE books
   assert.match(sidebar, /LET notes/);
+  assert.match(sidebar, /CSE notes/);
+  assert.match(sidebar, /href: "\/read\/cse"/);
   assert.match(sidebar, /Reading Materials/);
   assert.match(sidebar, /Study Room/);
   assert.match(sidebar, /Leaderboard/);

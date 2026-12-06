@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { peso, daysUntil, fmtDate, fmtDateTime, TRACK_LABEL } from "@/lib/format";
+import { shelfHref } from "@/lib/reading";
 import LogoMark from "@/components/LogoMark";
 import type { Track, OnlinePayment, Subscription, ExamAttempt, Exam, ExamWithCount, SubjectProgress } from "@/lib/types";
 
@@ -168,7 +169,7 @@ export default function DashboardClient({
                     Open today&apos;s study →
                   </Link>
                   <Link
-                    href="/read"
+                    href={shelfHref(primaryTrack)}
                     className="rounded-xl border border-[#d9e6d3] bg-[#f6faf4] px-4 py-3 text-xs font-extrabold text-[#3d5c44] transition hover:border-[#16a34a]"
                   >
                     📚 Reading Library
@@ -221,14 +222,14 @@ export default function DashboardClient({
               <span className="mt-0.5 text-[11px] text-[#5c7863]">150-item sets</span>
             </Link>
             <Link
-              href="/read"
+              href={shelfHref(primaryTrack)}
               className="card card-hover flex flex-col items-start p-4"
             >
               <span className="mb-2 flex h-9 w-9 items-center justify-center rounded-xl bg-[#e0f2fe] text-lg">
                 📚
               </span>
               <span className="text-xs font-black text-[#16331f]">Reading Notes</span>
-              <span className="mt-0.5 text-[11px] text-[#5c7863]">15 complete books</span>
+              <span className="mt-0.5 text-[11px] text-[#5c7863]">{primaryTrack} notes, cover to cover</span>
             </Link>
             <Link
               href={`/study/${primarySlug}/flashcards`}

@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import { shelfHref } from "@/lib/reading";
 import {
   levelLabel,
   levelsFor,
@@ -274,11 +275,9 @@ export default function TrackGameHub(props: TrackGameHubProps) {
             </div>
 
             <div className="flex shrink-0 flex-wrap items-center gap-2">
-              {isLET && (
-                <Link href="/read" className="btn-arcade-surface px-5 py-3 text-sm">
-                  📖 Reading library
-                </Link>
-              )}
+              <Link href={shelfHref(trackKey)} className="btn-arcade-surface px-5 py-3 text-sm">
+                📖 {trackKey} reading library
+              </Link>
               {!subscribed && (
                 <Link href={gateHref} className="btn-arcade-surface px-6 py-3 text-sm text-[#16331f]">
                   🔓 See the plans
@@ -679,7 +678,7 @@ export default function TrackGameHub(props: TrackGameHubProps) {
               })}
             </div>
           ) : (
-            <BlueprintMocks mocks={mocks} samplers={samplers} subscribed={subscribed} gateHref={gateHref} primaryBtn={primaryBtn} />
+            <BlueprintMocks mocks={mocks} samplers={samplers} subscribed={subscribed} gateHref={gateHref} primaryBtn={primaryBtn} track={trackKey} />
           )}
         </section>
       )}
@@ -967,12 +966,14 @@ function BlueprintMocks({
   subscribed,
   gateHref,
   primaryBtn,
+  track,
 }: {
   mocks: Exam[];
   samplers: Exam[];
   subscribed: boolean;
   gateHref: string;
   primaryBtn: string;
+  track: Track;
 }) {
   if (mocks.length === 0 && samplers.length === 0) {
     return (
@@ -983,8 +984,8 @@ function BlueprintMocks({
           The question bank for this paper is being uploaded. Sets and mocks appear here automatically as soon as
           they land — nothing to do on your side.
         </p>
-        <Link href="/read" className="btn-arcade-surface px-5 py-2.5 text-sm">
-          📖 Read the notes while you wait
+        <Link href={shelfHref(track)} className="btn-arcade-surface px-5 py-2.5 text-sm">
+          📖 Read the {track} notes while you wait
         </Link>
       </div>
     );
