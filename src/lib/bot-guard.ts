@@ -64,47 +64,80 @@ export function isScraper(userAgent: string | null): boolean {
 }
 
 /**
- * Per-IP burst guard, used for the scrapers that do look like a browser.
+ * Per-IP budgets, used for the scrapers that do look like a browser.
  *
- * A real student browsing the reviewer opens a page every few seconds at most,
- * and a page view is one request (assets are static and not counted here). 120
- * requests in a rolling minute is far above any human and far below what a
- * mirroring crawler does. The state lives in the function instance, so it is a
- * heuristic rather than a ledger — which is enough: it turns a scraper's CPU
- * burn into a 429 that costs ~1ms instead of a 19ms render.
+ * A real student opens a page every few seconds at most, and a page view is one
+ * request (static assets never reach here). A mirroring crawler paces itself just
+ * under any single-minute limit — one content page every two or three seconds, all
+ * day — which is why the hourly budget matters more than the burst one. The state
+ * lives in the function instance, so it is a heuristic rather than a ledger: enough
+ * to turn a scraper's CPU burn into a 429 that costs ~1 ms instead of a ~19 ms
+ * render.
  */
-const WINDOW_MS = 60_000;
-const LIMIT_PER_WINDOW = 120;
-const MAX_BUCKETS = 10_000;
+const MINUTE_MS = 60_000;
+const HOUR_MS = 3_600_000;
+
+const BURST_LIMIT = 120; // page requests per minute, any client
+const ANON_HOUR_LIMIT = 240; // per hour, client with no session cookie
+const AUTH_HOUR_LIMIT = 2000; // per hour, signed in — a student reading a whole book
+const REPORT_AT = 60; // log the offending user agent once, when it crosses this
+
+const MAX_BUCKETS = 20_000;
 
 type Bucket = { count: number; resetAt: number };
-const buckets = new Map<string, Bucket>();
+
+function prune(map: Map<string, Bucket>, now: number) {
+  if (map.size < MAX_BUCKETS) return;
+  for (const [key, value] of map) {
+    if (now >= value.resetAt) map.delete(key);
+  }
+  if (map.size >= MAX_BUCKETS) {
+    const oldest = map.keys().next().value;
+    if (oldest !== undefined) map.delete(oldest);
+  }
+}
+
+/** Count this request in a fixed window, returning the running count. */
+function bump(map: Map<string, Bucket>, key: string, now: number, windowMs: number): number {
+  const bucket = map.get(key);
+  if (!bucket || now >= bucket.resetAt) {
+    prune(map, now);
+    map.set(key, { count: 1, resetAt: now + windowMs });
+    return 1;
+  }
+  bucket.count += 1;
+  return bucket.count;
+}
+
+const burstBuckets = new Map<string, Bucket>();
+const hourBuckets = new Map<string, Bucket>();
 
 export function isBurst(ip: string, now: number = Date.now()): boolean {
   if (!ip) return false;
-  const bucket = buckets.get(ip);
+  return bump(burstBuckets, ip, now, MINUTE_MS) > BURST_LIMIT;
+}
 
-  if (!bucket || now >= bucket.resetAt) {
-    if (buckets.size >= MAX_BUCKETS) {
-      for (const [key, value] of buckets) {
-        if (now >= value.resetAt) buckets.delete(key);
-      }
-      // Still full of live buckets: drop the oldest insertion and move on.
-      if (buckets.size >= MAX_BUCKETS) {
-        const oldest = buckets.keys().next().value;
-        if (oldest !== undefined) buckets.delete(oldest);
-      }
-    }
-    buckets.set(ip, { count: 1, resetAt: now + WINDOW_MS });
-    return false;
-  }
+export type PageBudget = { over: boolean; count: number; report: boolean };
 
-  bucket.count += 1;
-  return bucket.count > LIMIT_PER_WINDOW;
+/**
+ * Hourly page budget. `authenticated` is true when the request carries a Supabase
+ * session cookie — the people who pay get the generous limit.
+ */
+export function pageBudget(ip: string, authenticated: boolean, now: number = Date.now()): PageBudget {
+  if (!ip) return { over: false, count: 0, report: false };
+  const key = `${authenticated ? "a" : "n"}:${ip}`;
+  const count = bump(hourBuckets, key, now, HOUR_MS);
+  const limit = authenticated ? AUTH_HOUR_LIMIT : ANON_HOUR_LIMIT;
+  return { over: count > limit, count, report: count === REPORT_AT };
 }
 
 export function clientIp(headers: Headers): string {
   const forwarded = headers.get("x-forwarded-for");
   if (forwarded) return forwarded.split(",")[0]!.trim();
   return headers.get("x-real-ip")?.trim() ?? "";
+}
+
+/** True when the visitor carries a Supabase session cookie. */
+export function hasSessionCookie(cookies: { name: string }[]): boolean {
+  return cookies.some((c) => c.name.startsWith("sb-"));
 }
