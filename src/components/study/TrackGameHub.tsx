@@ -28,7 +28,7 @@ import type {
   Subscription,
   Track,
 } from "@/lib/types";
-import { canAccess } from "@/lib/access";
+import { canAccess, canAccessExam } from "@/lib/access";
 
 type HubTab = "campaign" | "arena";
 
@@ -101,11 +101,25 @@ export default function TrackGameHub(props: TrackGameHubProps) {
     [allSets]
   );
 
-  // Open on the first subject that actually holds a paper for this paper/majorship.
+  /** Which paper this pass actually covers — the same rule as the SQL. */
+  const ownsSubject = useCallback(
+    (subjectKey: string, level: Level, maj: string | null) =>
+      canAccess(subs, {
+        track: trackKey,
+        level,
+        subject: subjectKey,
+        specialization: subjectKey === "Specialization" ? maj : null,
+      }),
+    [subs, trackKey]
+  );
+
+  // Open on a paper that holds items AND is in this pass: a ₱299 majorship
+  // student should land on their own campaign, not on a locked Gen Ed map.
   const [activeSubject, setActiveSubject] = useState<string>(() => {
     const list = subjectsFor(trackKey, initialLevel);
-    const withSets = list.find((s) => setsFor(s.key, initialLevel, initialMajor).length > 0);
-    return withSets?.key ?? list[0]?.key ?? "";
+    const withSets = list.filter((s) => setsFor(s.key, initialLevel, initialMajor).length > 0);
+    const owned = withSets.find((s) => ownsSubject(s.key, initialLevel, initialMajor));
+    return (owned ?? withSets[0] ?? list[0])?.key ?? "";
   });
 
   // Remember the majorship per level so a returning student does not re-pick it.
@@ -120,6 +134,20 @@ export default function TrackGameHub(props: TrackGameHubProps) {
     }
   }, [isLET, levelKey, initialMajor, majorOptions, major]);
 
+  // A ₱299 majorship pass names exactly ONE major, so the hub can open that
+  // paper by itself — otherwise a majorship student lands on a Gen Ed map they
+  // have to unlock. Only fires when exactly one major is owned: a BEED / BSED
+  // pass owns none or all of them, and a cleared picker must stay cleared.
+  useEffect(() => {
+    if (!isLET || major) return;
+    const owned = specializationsFor(levelKey).filter((m) => ownsSubject("Specialization", levelKey, m));
+    if (owned.length === 1) {
+      rememberedMajor(levelKey, owned[0]);
+      setMajor(owned[0]);
+      setActiveSubject("Specialization");
+    }
+  }, [isLET, major, levelKey, ownsSubject]);
+
   const applySelection = useCallback(
     (nextLevel: Level, nextMajor: string | null) => {
       const allowed = isLET ? specializationsFor(nextLevel) : [];
@@ -133,8 +161,9 @@ export default function TrackGameHub(props: TrackGameHubProps) {
         (s) => s.key === activeSubject && setsFor(s.key, nextLevel, validMajor).length > 0
       );
       if (!keep) {
-        const withSets = nextSubjects.find((s) => setsFor(s.key, nextLevel, validMajor).length > 0);
-        setActiveSubject(withSets?.key ?? nextSubjects[0]?.key ?? "");
+        const withSets = nextSubjects.filter((s) => setsFor(s.key, nextLevel, validMajor).length > 0);
+        const owned = withSets.find((s) => ownsSubject(s.key, nextLevel, validMajor));
+        setActiveSubject((owned ?? withSets[0] ?? nextSubjects[0])?.key ?? "");
       }
 
       try {
@@ -146,7 +175,7 @@ export default function TrackGameHub(props: TrackGameHubProps) {
         /* ignore */
       }
     },
-    [activeSubject, isLET, setsFor, trackKey, trackSlug]
+    [activeSubject, isLET, setsFor, trackKey, trackSlug, ownsSubject]
   );
 
   // Back/forward still moves between levels & majors: re-read the URL on popstate.
@@ -190,14 +219,27 @@ export default function TrackGameHub(props: TrackGameHubProps) {
     [allSets, levelKey, major]
   );
 
+  // The map is drawn for ONE paper, so its lock state is that paper's — not the
+  // track's. A ₱299 English pass must see Gen Ed / Prof Ed campaigns locked
+  // instead of clicking into a paper the database will refuse to serve.
+  const campaignUnlocked = useMemo(() => {
+    if (isAdmin || isCSE) return subscribed;
+    return canAccess(subs, {
+      track: trackKey,
+      level: levelKey,
+      subject: activeSubject === "Specialization" ? "Specialization" : activeSubject,
+      specialization: activeSubject === "Specialization" ? major : null,
+    });
+  }, [isAdmin, isCSE, subscribed, subs, trackKey, levelKey, activeSubject, major]);
+
   const regions = useMemo(
     () =>
       buildCampaignRegions(isCSE ? mockSets : visibleSets, attempts, {
         passingPct,
-        subscribed,
+        subscribed: campaignUnlocked,
         regionSize: 5,
       }),
-    [isCSE, mockSets, visibleSets, attempts, passingPct, subscribed]
+    [isCSE, mockSets, visibleSets, attempts, passingPct, campaignUnlocked]
   );
 
   // Follow the active region when the student switches subject / majorship.
@@ -233,7 +275,13 @@ export default function TrackGameHub(props: TrackGameHubProps) {
   // dashboard is where you manage a pass, not where you buy one.
   const gateHref = `/pricing?track=${trackKey}&level=${levelKey}`;
 
-  const levelExams = exams.filter((e) => e.level === levelKey || e.level === "both");
+  const levelExams = exams.filter(
+    (e) =>
+      (e.level === levelKey || e.level === "both") &&
+      // A majorship mock belongs to the major picked in the top bar; listing
+      // every major's paper here buried the two papers everyone sits.
+      (!e.specialization || e.specialization === major)
+  );
   const mocks = levelExams.filter((e) => e.mode === "mock");
   const samplers = exams.filter((e) => e.is_free_preview);
 
@@ -682,7 +730,15 @@ export default function TrackGameHub(props: TrackGameHubProps) {
               })}
             </div>
           ) : (
-            <BlueprintMocks mocks={mocks} samplers={samplers} subscribed={subscribed} gateHref={gateHref} primaryBtn={primaryBtn} track={trackKey} />
+            <BlueprintMocks
+              mocks={mocks}
+              samplers={samplers}
+              subs={subs}
+              isAdmin={Boolean(isAdmin)}
+              gateHref={gateHref}
+              primaryBtn={primaryBtn}
+              track={trackKey}
+            />
           )}
 
           {/* The timed full papers used to live only in Quick Arena. With that tab
@@ -695,9 +751,9 @@ export default function TrackGameHub(props: TrackGameHubProps) {
               </h3>
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 {mocks.map((e) => {
-                  // A mixed paper needs the whole level; a ₱299 subject pass is not enough.
-                  const locked =
-                    !isAdmin && !e.is_free_preview && !canAccess(subs, { track: trackKey, level: e.level });
+                  // Opens only when the pass covers every paper the mock draws
+                  // from — a ₱299 subject pass opens that paper's mock alone.
+                  const locked = !isAdmin && !canAccessExam(subs, e);
                   return (
                     <Link
                       key={e.id}
@@ -896,9 +952,9 @@ export default function TrackGameHub(props: TrackGameHubProps) {
               </h3>
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 {mocks.map((e) => {
-                  // A mixed paper needs the whole level; a ₱299 subject pass is not enough.
-                  const locked =
-                    !isAdmin && !e.is_free_preview && !canAccess(subs, { track: trackKey, level: e.level });
+                  // Opens only when the pass covers every paper the mock draws
+                  // from — a ₱299 subject pass opens that paper's mock alone.
+                  const locked = !isAdmin && !canAccessExam(subs, e);
                   return (
                     <Link
                       key={e.id}
@@ -1024,14 +1080,16 @@ function CampaignNodeRow({
 function BlueprintMocks({
   mocks,
   samplers,
-  subscribed,
+  subs,
+  isAdmin,
   gateHref,
   primaryBtn,
   track,
 }: {
   mocks: Exam[];
   samplers: Exam[];
-  subscribed: boolean;
+  subs: Subscription[];
+  isAdmin: boolean;
   gateHref: string;
   primaryBtn: string;
   track: Track;
@@ -1057,7 +1115,7 @@ function BlueprintMocks({
       {mocks.length > 0 && (
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           {mocks.map((e, idx) => {
-            const locked = !subscribed && !e.is_free_preview;
+            const locked = !isAdmin && !canAccessExam(subs, e);
             return (
               <Link
                 key={e.id}

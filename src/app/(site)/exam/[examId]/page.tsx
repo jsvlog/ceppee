@@ -2,7 +2,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
-import { getUserContext, hasActiveSub } from "@/lib/queries";
+import { getUserContext } from "@/lib/queries";
+import { canAccessExam } from "@/lib/access";
 import { levelLabel, passingPctFor } from "@/lib/exam";
 import StudyRunner from "@/components/study/StudyRunner";
 import { LockedCard, EmptyBank, RunnerShell } from "@/components/study/States";
@@ -42,14 +43,21 @@ export default async function ExamPage({ params }: { params: Promise<{ examId: s
   const e = exam as Exam;
   const track = e.track as Track;
   const backHref = `/review/${track.toLowerCase()}`;
-  const subscribed = isAdmin || hasActiveSub(subs, track);
+  // The pass has to cover EVERY paper this mock draws from: a ₱299 subject pass
+  // opens that subject's mock and nothing else, and a majorship pass opens only
+  // its own major's paper.
+  const unlocked = isAdmin || canAccessExam(subs, e);
 
-  if (!e.is_free_preview && !subscribed) {
+  if (!unlocked) {
     return (
       <RunnerShell>
         <LockedCard
           title="This exam is locked 🔒"
-          msg={`"${e.title}" is for ${track} pass holders. A pass starts at ₱299 for one subject, or a complete package — one payment, until exam day.`}
+          msg={`"${e.title}" needs a pass for the paper it draws. ${
+            track === "CSE"
+              ? "CSE is one ₱499 pass — every category included, until exam day."
+              : "A ₱299 pass covers one subject or one majorship; the complete package covers them all — one payment, until exam day."
+          }`}
           backHref={backHref}
           backLabel="Back to reviewer"
           loginHref="/dashboard"

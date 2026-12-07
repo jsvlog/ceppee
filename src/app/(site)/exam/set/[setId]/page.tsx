@@ -2,7 +2,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
-import { getUserContext, hasActiveSub } from "@/lib/queries";
+import { getUserContext } from "@/lib/queries";
+import { canAccess } from "@/lib/access";
 import { levelLabel, passingPctFor, timedMinutes } from "@/lib/exam";
 import StudyRunner from "@/components/study/StudyRunner";
 import { LockedCard, EmptyBank, RunnerShell } from "@/components/study/States";
@@ -82,14 +83,27 @@ export default async function SetMockPage({
   const backHref = `/review/${trackSlug}?level=${s.level === "both" ? "secondary" : s.level}${
     s.specialization ? `&major=${encodeURIComponent(s.specialization)}` : ""
   }`;
-  const subscribed = isAdmin || hasActiveSub(subs, track);
+  // A set paper is ONE paper, so the gate is the paper itself — not the track.
+  // A ₱299 English pass must not open a Professional Education set mock.
+  const unlocked =
+    isAdmin ||
+    canAccess(subs, {
+      track,
+      level: s.level,
+      subject: s.subject,
+      specialization: s.specialization,
+    });
 
-  if (!subscribed) {
+  if (!unlocked) {
     return (
       <RunnerShell>
         <LockedCard
           title="This paper is locked 🔒"
-          msg={`"${s.title}" is part of the ${track} bank. A pass starts at ₱299 for one subject, or a complete package — one payment, until exam day.`}
+          msg={`"${s.title}" is not in your pass. ${
+            track === "CSE"
+              ? "CSE is one ₱499 pass — every category included, until exam day."
+              : "A ₱299 pass covers one subject or one majorship; the complete package covers them all — one payment, until exam day."
+          }`}
           backHref={backHref}
           backLabel="Back to the campaign"
           loginHref="/dashboard"

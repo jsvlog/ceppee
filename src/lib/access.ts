@@ -38,6 +38,38 @@ export function canAccess(subs: Subscription[], target: AccessTarget): boolean {
   );
 }
 
+/**
+ * A timed mock / exam row holds one or more papers. It opens only when EVERY
+ * paper it draws from is owned — a ₱299 Gen Ed pass must not sit a mixed
+ * Gen Ed + Prof Ed paper, and an English pass must not sit the Gen Ed mock.
+ *
+ * A row with no `subjects` draws from the whole track, so it needs track-level
+ * access (only the ₱499 CSE pass and the LET level passes offer that).
+ * Free samplers are open to everyone, signed in or not.
+ */
+export function canAccessExam(
+  subs: Subscription[],
+  exam: {
+    track: Track;
+    level: string | null;
+    subjects?: string[] | null;
+    specialization?: string | null;
+    is_free_preview?: boolean;
+  }
+): boolean {
+  if (exam.is_free_preview) return true;
+  const papers: (string | null)[] =
+    exam.subjects && exam.subjects.length > 0 ? exam.subjects : [null];
+  return papers.every((subject) =>
+    canAccess(subs, {
+      track: exam.track,
+      level: exam.level,
+      subject,
+      specialization: exam.specialization ?? null,
+    })
+  );
+}
+
 /** The latest expiry among the passes that cover this target, for "unlocked until". */
 export function accessUntil(subs: Subscription[], target: AccessTarget): string | null {
   const matches = liveSubs(subs).filter(

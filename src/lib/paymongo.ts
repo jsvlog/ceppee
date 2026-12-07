@@ -23,10 +23,15 @@ export type PlanTrack = "CSE" | "LET";
 /**
  * The four products, priced here and nowhere else.
  *
- *   subject  P299  one subject / CSE category, until the exam date
+ *   subject  P299  ONE LET subject / majorship, until the exam date
  *   beed     P399  every elementary LET paper, until the exam date
  *   bsed     P499  every secondary LET paper, until the exam date
  *   csec     P499  every CSE paper, until the exam date
+ *
+ * CSE is sold as ONE product only (csec, ₱499, whole track). The ₱299
+ * per-category pass was withdrawn for CSE in Dec 2026 — `subject` no longer
+ * lists CSE in `tracks`, so resolveOrder() refuses it even if a crafted request
+ * asks. LET keeps the per-paper pass.
  *
  * `scope` tells activate_payment() how wide the grant is; it is repeated into
  * the payments row so an old order can always be re-read.
@@ -88,7 +93,9 @@ export const PLANS: Record<PlanId, Plan> = {
     price: 299,
     amount: 29900,
     scope: "subject",
-    tracks: ["CSE", "LET"],
+    // LET only. CSE has a single product (csec), so a CSE category pass cannot
+    // be created any more; legacy CSE subject rows still grant what they did.
+    tracks: ["LET"],
     needsSubject: true,
     term: "season",
     label: "One subject",
@@ -98,7 +105,7 @@ export const PLANS: Record<PlanId, Plan> = {
 
 /** What can be sold for a track, in the order the pricing page shows it. */
 export function plansFor(track: PlanTrack): PlanId[] {
-  return track === "CSE" ? ["csec", "subject"] : ["beed", "bsed", "subject"];
+  return track === "CSE" ? ["csec"] : ["beed", "bsed", "subject"];
 }
 
 export function isPlanId(v: unknown): v is PlanId {

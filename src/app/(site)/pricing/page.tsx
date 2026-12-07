@@ -12,7 +12,7 @@ import type { BankStat, Track } from "@/lib/types";
 export const metadata: Metadata = {
   title: "Pricing — CSE and LET review",
   description:
-    "Pay only for the exam you are taking. CSE and LET are sold separately: a complete package until exam day, or one subject for ₱299.",
+    "Pay only for the exam you are taking. CSE and LET are sold separately: CSE is one ₱499 pass for the season; LET goes complete (₱399 BEED / ₱499 BSED) or one subject for ₱299.",
   alternates: { canonical: "/pricing" },
 };
 export const dynamic = "force-dynamic";
@@ -351,7 +351,7 @@ export default async function PricingPage({
                 {track === "LET" ? ` · ${level === "elementary" ? "Elementary (BEED)" : "Secondary (BSED)"}` : ""}
               </span>{" "}
               — {money(complete.price)} complete
-              {subjects.length > 0 ? `, or ${money(PLANS.subject.price)} per ${track === "CSE" ? "category" : "subject"}` : ""}.
+              {track === "LET" && subjects.length > 0 ? `, or ${money(PLANS.subject.price)} per subject` : ""}.
               One payment, no renewal.
             </p>
 
@@ -385,14 +385,21 @@ export default async function PricingPage({
                 <p className="mt-3 rounded-xl bg-[#f4f8f1] p-3 text-center text-xs font-semibold text-[#5c7863]">
                   One payment for the whole season — access runs until exam day, nothing to renew.
                 </p>
+                {track === "CSE" && (
+                  <p className="mt-2 text-center text-xs font-semibold text-[#94a896]">
+                    CSE is one pass: Verbal, Numerical, Analytical / Clerical and General Information are all included —
+                    categories are not sold separately.
+                  </p>
+                )}
               </div>
             </div>
 
-            {/* ---- one paper: the two everyone sits, then the majorship -- */}
-            {coreSubjects.length > 0 && (
+            {/* ---- one paper: LET only. CSE is a single ₱499 pass, so its
+                categories are never sold on their own. --------------------- */}
+            {track === "LET" && coreSubjects.length > 0 && (
               <div className="mt-12">
                 <h2 className="text-center text-2xl font-black text-[#16331f]">
-                  Or just one {track === "CSE" ? "category" : "paper"} — {money(PLANS.subject.price)}
+                  Or just one paper — {money(PLANS.subject.price)}
                 </h2>
                 <p className="mx-auto mt-2 mb-6 max-w-xl text-center text-sm text-[#5c7863]">
                   One card is one paper, unlocked until exam day. Handy when a single subject is the only

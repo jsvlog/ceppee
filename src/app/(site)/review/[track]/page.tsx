@@ -35,10 +35,6 @@ export default async function TrackPage({
   if (!trackKey) notFound();
 
   const levelOptions = levelsFor(trackKey);
-  const levelKey = (levelOptions.find((l) => l.key === sp.level)?.key ?? levelOptions[0].key) as Level;
-  const majorOptions = specializationsFor(levelKey);
-  const major = trackKey === "LET" && majorOptions.includes(sp.major ?? "") ? (sp.major as string) : null;
-
   const supabase = await createClient();
 
   // ONE parallel wave. This page used to await five queries in series
@@ -57,6 +53,19 @@ export default async function TrackPage({
 
   const { user, subs, isAdmin } = userCtx;
   const subscribed = isAdmin || hasActiveSub(subs, trackKey);
+
+  // A pass names the division it was bought for (BEED / BSED / a ₱299 paper), so
+  // a student holding one opens on THAT division instead of the first tab.
+  const now = Date.now();
+  const passLevel =
+    subs.find(
+      (s) => s.track === trackKey && s.status === "active" && s.level && new Date(s.expires_at).getTime() > now
+    )?.level ?? null;
+  const levelKey = (levelOptions.find((l) => l.key === sp.level)?.key ??
+    levelOptions.find((l) => l.key === passLevel)?.key ??
+    levelOptions[0].key) as Level;
+  const majorOptions = specializationsFor(levelKey);
+  const major = trackKey === "LET" && majorOptions.includes(sp.major ?? "") ? (sp.major as string) : null;
 
   const [mastery, attempts, weekly] = user
     ? await Promise.all([

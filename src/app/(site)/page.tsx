@@ -52,7 +52,7 @@ const features = [
 // change is a one-line edit in src/lib/paymongo.ts; only the order and wording of the
 // four pills live here.
 const HERO_PACKAGES: { plan: PlanId; label: string }[] = [
-  { plan: "subject", label: "one subject" },
+  { plan: "subject", label: "one LET subject" },
   { plan: "beed", label: "BEED complete" },
   { plan: "bsed", label: "BSED complete" },
   { plan: "csec", label: "CSE complete" },
@@ -65,7 +65,7 @@ const faqs = [
   },
   {
     q: "How much is it and how long is my access?",
-    a: "Two ways: ₱299 for a single subject, or the complete package — ₱399 for BEED, ₱499 for BSED, ₱499 for CSE. Every plan is one payment for the whole season: access runs right up to your exam date, so there is nothing to renew.",
+    a: "LET has two ways: ₱299 for a single subject (or one majorship), or the complete package — ₱399 for BEED, ₱499 for BSED. CSE is one ₱499 pass that already covers every category. Every plan is one payment for the whole season: access runs right up to your exam date, so there is nothing to renew.",
   },
   {
     q: "Are the CSE and LET subscriptions separate?",
