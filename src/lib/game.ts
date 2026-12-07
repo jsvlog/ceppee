@@ -169,7 +169,16 @@ export function buildCampaignRegions(
       else if (bestPct >= 50) stars = 1;
     }
 
-    if (!opts.subscribed) return { set: s, state: "locked", bestPct, attemptsCount, stars };
+    // Set 1 of every paper is a free preview (supabase/free-first-set.sql), so a
+    // visitor without a pass still gets one full playable paper per subject /
+    // majorship — and NOT a "current" cursor that walks them into set 2.
+    const freePreview = s.set_no === 1;
+    if (!opts.subscribed && !freePreview) return { set: s, state: "locked", bestPct, attemptsCount, stars };
+    if (!opts.subscribed) {
+      return bestPct !== null && bestPct >= opts.passingPct
+        ? { set: s, state: "done", bestPct, attemptsCount, stars }
+        : { set: s, state: "current", bestPct, attemptsCount, stars };
+    }
 
     if (bestPct !== null && bestPct >= opts.passingPct) {
       return { set: s, state: "done", bestPct, attemptsCount, stars };

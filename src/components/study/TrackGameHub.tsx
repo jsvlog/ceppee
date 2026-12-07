@@ -715,6 +715,7 @@ export default function TrackGameHub(props: TrackGameHubProps) {
                               primaryBtn={primaryBtn}
                               passingPct={passingPct}
                               displayNo={isCSE ? mockSets.findIndex((m) => m.id === node.set.id) + 1 : undefined}
+                              freePreview={!campaignUnlocked && node.set.set_no === 1}
                             />
                             {idx < region.nodes.length - 1 && (
                               <div className="ml-6 h-6 border-l-2 border-dashed border-[#16a34a]/40 pl-0">
@@ -993,6 +994,7 @@ function CampaignNodeRow({
   primaryBtn,
   passingPct,
   displayNo,
+  freePreview = false,
 }: {
   node: CampaignNode;
   track: Track;
@@ -1000,6 +1002,8 @@ function CampaignNodeRow({
   primaryBtn: string;
   passingPct: number;
   displayNo?: number;
+  /** Set 1 while the map is locked: playable without a pass. */
+  freePreview?: boolean;
 }) {
   const { set: s, state, bestPct, attemptsCount, stars } = node;
   const isCurrent = state === "current";
@@ -1032,6 +1036,11 @@ function CampaignNodeRow({
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
             <span className="text-base font-black text-[#16331f]">Set {displayNo ?? s.set_no}</span>
+            {freePreview && (
+              <span className="rounded-full bg-[#fef9c3] px-2.5 py-0.5 text-[10px] font-black uppercase text-[#92400e]">
+                🎁 free preview
+              </span>
+            )}
             {isCurrent && (
               <span className="rounded-full bg-[#ca8a04] px-2.5 py-0.5 text-[10px] font-black uppercase text-white">
                 current mission
@@ -1070,7 +1079,7 @@ function CampaignNodeRow({
           </Link>
         )}
         <Link href={examHref} className={`${primaryBtn} px-4 py-2 text-xs`}>
-          {isLocked ? "🔒 Unlock" : isDone ? "Replay mock →" : "⏱️ Start timed mock →"}
+          {isLocked ? "🔒 Unlock" : freePreview ? "🎁 Play free →" : isDone ? "Replay mock →" : "⏱️ Start timed mock →"}
         </Link>
       </div>
     </div>

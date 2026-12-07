@@ -118,13 +118,15 @@ export default async function AdminPage() {
   }));
 
   // Receipts live in a PRIVATE bucket, so the admin panel shows a one-hour
-  // signed link instead of a public URL. Only the open manual orders need one.
-  const pendingProofs = onlineWithProfile
-    .filter((p) => p.provider === "manual" && p.status === "pending" && p.proof_path)
+  // signed link instead of a public URL. EVERY manual order with a receipt gets
+  // one: the pending queue shows it before approving, and the Receipts tab uses
+  // the same links to compare (and fingerprint) older orders.
+  const receiptPaths = onlineWithProfile
+    .filter((p) => p.provider === "manual" && p.proof_path)
     .map((p) => p.proof_path as string);
   const proofUrls: Record<string, string> = {};
-  if (pendingProofs.length > 0) {
-    const { data: signed } = await admin.storage.from("payment-proofs").createSignedUrls(pendingProofs, 3600);
+  if (receiptPaths.length > 0) {
+    const { data: signed } = await admin.storage.from("payment-proofs").createSignedUrls(receiptPaths, 3600);
     for (const row of signed ?? []) {
       if (row.path && row.signedUrl) proofUrls[row.path] = row.signedUrl;
     }

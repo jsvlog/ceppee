@@ -5,6 +5,7 @@ import { createClient } from "@/lib/supabase/client";
 import type { Track } from "@/lib/types";
 import type { PlanId } from "@/lib/paymongo";
 import type { PaymentInstructions } from "@/lib/payment-instructions";
+import { fingerprintFile, type ReceiptFingerprint } from "@/lib/receipt";
 
 export interface ManualPlan {
   id: PlanId;
@@ -82,6 +83,9 @@ export default function ManualPayModal({
   const [paidOn, setPaidOn] = useState(() => new Date().toISOString().slice(0, 10));
   const [note, setNote] = useState("");
   const [file, setFile] = useState<File | null>(null);
+  // Fingerprinted on pick so the admin can spot a receipt that has already been
+  // used by another account (see src/lib/receipt.ts).
+  const [print, setPrint] = useState<ReceiptFingerprint | null>(null);
   const fileRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
@@ -110,6 +114,8 @@ export default function ManualPayModal({
       return;
     }
     setFile(f);
+    setPrint(null);
+    void fingerprintFile(f).then(setPrint).catch(() => setPrint(null));
   };
 
   const submit = async () => {
@@ -140,6 +146,9 @@ export default function ManualPayModal({
         .upload(path, file, { contentType: file.type || "image/jpeg", upsert: false });
       if (uploadError) throw new Error(`Could not upload the receipt: ${uploadError.message}`);
 
+      // The file was hashed when it was picked; hash here only if that failed
+      // (a huge image, a PDF) so a slow scan never blocks the upload.
+      const fp = print ?? (await fingerprintFile(file));
       const res = await fetch("/api/payment-request", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -156,6 +165,8 @@ export default function ManualPayModal({
           payer_contact: contact,
           note,
           proof_path: path,
+          proof_sha256: fp.sha256,
+          proof_phash: fp.phash,
         }),
       });
       const json = (await res.json().catch(() => ({}))) as {
@@ -418,12 +429,14 @@ export default function ManualPayModal({
 
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <label className="block">
-                  <span className="mb-1 block text-xs font-bold text-[#3d5c44]">Reference number</span>
+                  <span className="mb-1 block text-xs font-bold text-[#3d5c44]">
+                    Reference number <span className="font-normal text-[#94a896]">(optional)</span>
+                  </span>
                   <input
                     className="input-warm w-full"
                     value={reference}
                     onChange={(e) => setReference(e.target.value)}
-                    placeholder="GCash ref no. (13 digits)"
+                    placeholder="Skip it if you like — the receipt is enough"
                   />
                 </label>
                 <label className="block">

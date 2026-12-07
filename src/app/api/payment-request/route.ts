@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { getAdminClient } from "@/lib/supabase/admin";
 import { resolveOrder } from "@/lib/order";
+import { isPhash, isSha256 } from "@/lib/receipt";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -24,10 +25,15 @@ function text(value: unknown, max: number): string | null {
  * Body (JSON):
  *   { track, plan, subject?, major?, level?,
  *     method, reference?, paid_on?, payer_name, payer_contact?, note?,
- *     proof_path }
+ *     proof_path, proof_sha256?, proof_phash? }
  *
  * `proof_path` is the object the browser uploaded into the private
  * `payment-proofs` bucket; it must sit under the caller's own folder.
+ *
+ * `reference` is OPTIONAL on purpose — asking for it is friction and most
+ * students skip it. The receipt is fingerprinted in the browser instead
+ * (`src/lib/receipt.ts`) and stored here, so the admin can see two accounts
+ * filing the same image.
  */
 export async function POST(req: NextRequest) {
   let user;
@@ -70,6 +76,10 @@ export async function POST(req: NextRequest) {
   }
 
   const reference = text(body.reference, 80);
+  // Fingerprints come from the browser; anything malformed is dropped rather
+  // than failing an otherwise good order (the admin can re-scan it).
+  const proofSha = isSha256(body.proof_sha256) ? body.proof_sha256 : null;
+  const proofPhash = isPhash(body.proof_phash) ? body.proof_phash : null;
   const contact = text(body.payer_contact, 120);
   const note = text(body.note, 500);
   const paidOn = /^\d{4}-\d{2}-\d{2}$/.test(String(body.paid_on ?? "")) ? String(body.paid_on) : null;
@@ -109,6 +119,9 @@ export async function POST(req: NextRequest) {
       reference_number: reference,
       payment_method: method,
       proof_path: proofPath,
+      proof_sha256: proofSha,
+      proof_phash: proofPhash,
+      proof_scanned_at: proofSha || proofPhash ? new Date().toISOString() : null,
       payer_name: payerName,
       payer_contact: contact,
       customer_note: note,

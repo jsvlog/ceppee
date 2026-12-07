@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { getAdminClient } from "@/lib/supabase/admin";
+import { isPhash, isSha256 } from "@/lib/receipt";
 
 /**
  * Single admin mutation endpoint. Verifies the caller is an admin via the
@@ -151,6 +152,23 @@ export async function POST(request: NextRequest) {
           .eq("id", payload.payment_id)
           .eq("provider", "manual")
           .eq("status", "pending");
+        if (error) throw error;
+        return NextResponse.json({ ok: true });
+      }
+
+      // A receipt filed before fingerprints existed (or by a browser that could
+      // not hash it): the admin panel hashes it in the browser from the signed
+      // URL and stores the result here, so the duplicate check sees every row.
+      case "scan_receipt": {
+        const paymentId = String(payload.payment_id ?? "");
+        if (!paymentId) throw new Error("Missing payment");
+        const sha = isSha256(payload.sha256) ? String(payload.sha256) : null;
+        const ph = isPhash(payload.phash) ? String(payload.phash) : null;
+        if (!sha && !ph) throw new Error("Nothing to save for that receipt");
+        const { error } = await admin
+          .from("payments")
+          .update({ proof_sha256: sha, proof_phash: ph, proof_scanned_at: new Date().toISOString() })
+          .eq("id", paymentId);
         if (error) throw error;
         return NextResponse.json({ ok: true });
       }

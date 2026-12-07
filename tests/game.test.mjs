@@ -92,14 +92,29 @@ test("buildCampaignRegions: regions of 5, done -> current -> unlocked chain, sta
   assert.equal(regions[0].title, "Region I · Foundation Grounds");
 });
 
-test("buildCampaignRegions: unsubscribed visitors see every node locked", () => {
+test("buildCampaignRegions: without a pass only Set 1 is playable", () => {
+  // Dec 2026: the first paper of every campaign is a free preview, so a visitor
+  // with no pass gets set 1 as "current" and set 2+ locked — never a "current"
+  // cursor that walks them into a paper they cannot open.
   const regions = buildCampaignRegions([setRow(1), setRow(2)], [], {
     passingPct: 75,
     subscribed: false,
   });
   assert.deepEqual(
     regions[0].nodes.map((n) => n.state),
-    ["locked", "locked"]
+    ["current", "locked"]
+  );
+});
+
+test("buildCampaignRegions: a passed free Set 1 is done, Set 2 still locked", () => {
+  const attempts = [attempt(120, 150, "exam", "General Education — Set 1 (set mock)", "2026-11-21T08:00:00Z")];
+  const regions = buildCampaignRegions([setRow(1), setRow(2)], attempts, {
+    passingPct: 75,
+    subscribed: false,
+  });
+  assert.deepEqual(
+    regions[0].nodes.map((n) => n.state),
+    ["done", "locked"]
   );
 });
 

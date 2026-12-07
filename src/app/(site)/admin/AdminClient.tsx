@@ -6,6 +6,7 @@ import { peso, fmtDate, fmtDateTime } from "@/lib/format";
 import { createClient } from "@/lib/supabase/client";
 import { postAdmin } from "@/lib/admin-api";
 import { parseBulkQuestions } from "@/lib/bulk-import";
+import { fingerprintFile, groupReceiptDuplicates, type ReceiptGroup } from "@/lib/receipt";
 import { MATERIAL, subjectsFor, subjectIcon, passingPctFor, SPECIALIZATIONS } from "@/lib/exam";
 import QuestionBank from "./QuestionBank";
 import UserBadgePill, { BADGE_PRESETS, type BadgeColor } from "@/components/UserBadgePill";
@@ -24,6 +25,7 @@ const trackPill = (t: Track) =>
 
 const TABS = [
   { id: "payments", label: "💰 Payments" },
+  { id: "receipts", label: "🧾 Receipts" },
   { id: "users", label: "👥 Users & Badges" },
   { id: "rooms", label: "💬 Study Rooms" },
   { id: "bank", label: "🧠 Question Bank" },
@@ -90,6 +92,10 @@ export default function AdminClient({
   const manualPending = manualRows.filter((p) => p.status === "pending");
   // Legacy payment_requests queue — only a badge count remains.
   const legacyPayments = payments.filter((p) => p.status === "pending");
+  // Every manual order that came with a receipt, plus the clusters that look like
+  // the same picture filed by several accounts (src/lib/receipt.ts).
+  const receiptRows = manualRows.filter((p) => p.proof_path) as ReceiptRow[];
+  const receiptGroups = groupReceiptDuplicates(receiptRows, 8);
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
@@ -138,6 +144,11 @@ export default function AdminClient({
                 {legacyPayments.length + manualPending.length}
               </span>
             )}
+            {t.id === "receipts" && receiptGroups.length > 0 && (
+              <span className="absolute -right-1 -top-1 flex h-5 w-5 items-center justify-center rounded-full bg-[#dc2626] text-[10px] font-black text-white">
+                {receiptGroups.length}
+              </span>
+            )}
           </button>
         ))}
       </div>
@@ -148,6 +159,11 @@ export default function AdminClient({
           <ManualQueue rows={manualRows} proofUrls={proofUrls} />
 
         </div>
+      )}
+
+      {/* ============ RECEIPTS (reused images) ============ */}
+      {tab === "receipts" && (
+        <ReceiptsTab rows={receiptRows} groups={receiptGroups} proofUrls={proofUrls} />
       )}
 
       {/* ============ USERS & BADGES ============ */}
@@ -198,6 +214,242 @@ export default function AdminClient({
 }
 
 /* ================= sub-components ================= */
+
+type ReceiptRow = OnlinePayment & { profile?: { email: string | null; full_name: string | null } | null };
+
+/* ============ receipts: one payment, every account that filed it ============ */
+
+function ReceiptsTab({
+  rows,
+  groups,
+  proofUrls,
+}: {
+  rows: ReceiptRow[];
+  groups: ReceiptGroup<ReceiptRow>[];
+  proofUrls: Record<string, string>;
+}) {
+  const router = useRouter();
+  const [scanning, setScanning] = useState(false);
+  const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
+  const [flash, setFlash] = useState<{ ok: boolean; text: string } | null>(null);
+
+  // Orders filed before fingerprints existed (or by a browser that could not
+  // hash): the admin can hash them now, in this browser, from the signed link.
+  const unscanned = rows.filter((r) => !r.proof_phash && !r.proof_sha256);
+  const flagged = new Set(groups.flatMap((g) => g.rows.map((r) => r.id)));
+
+  const scan = async () => {
+    if (scanning || unscanned.length === 0) return;
+    setScanning(true);
+    setFlash(null);
+    setProgress({ done: 0, total: unscanned.length });
+    let ok = 0;
+    let failed = 0;
+    for (const row of unscanned) {
+      try {
+        const url = row.proof_path ? proofUrls[row.proof_path] : null;
+        if (!url) throw new Error("no link");
+        const res = await fetch(url);
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const blob = await res.blob();
+        const typed =
+          blob.type || ((row.proof_path ?? "").toLowerCase().endsWith(".pdf") ? "application/pdf" : "image/jpeg");
+        const fp = await fingerprintFile(new File([blob], "receipt", { type: typed }));
+        if (!fp.sha256 && !fp.phash) throw new Error("nothing to hash");
+        await postAdmin("scan_receipt", { payment_id: row.id, sha256: fp.sha256, phash: fp.phash });
+        ok++;
+      } catch {
+        failed++;
+      }
+      setProgress((p) => (p ? { ...p, done: p.done + 1 } : p));
+    }
+    setScanning(false);
+    setFlash({
+      ok: failed === 0,
+      text: `Fingerprinted ${ok} receipt${ok === 1 ? "" : "s"}${
+        failed ? ` · ${failed} could not be read (a PDF, or the one-hour link expired — reload and retry)` : ""
+      }.`,
+    });
+    if (ok > 0) router.refresh();
+  };
+
+  const thumb = (r: ReceiptRow) => {
+    const url = r.proof_path ? proofUrls[r.proof_path] : null;
+    const isPdf = (r.proof_path ?? "").toLowerCase().endsWith(".pdf");
+    if (!url) {
+      return (
+        <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-lg border border-dashed border-[#d9e6d3] bg-[#f6faf4] text-center text-[10px] text-[#94a896]">
+          no file
+        </div>
+      );
+    }
+    return (
+      <a
+        href={url}
+        target="_blank"
+        rel="noopener noreferrer"
+        title="Open the receipt full size"
+        className="block h-16 w-16 shrink-0 overflow-hidden rounded-lg border border-[#d9e6d3] bg-[#f6faf4]"
+      >
+        {isPdf ? (
+          <span className="flex h-full items-center justify-center text-xl">📄</span>
+        ) : (
+          /* eslint-disable-next-line @next/next/no-img-element */
+          <img src={url} alt="Payment receipt" className="h-full w-full object-cover" />
+        )}
+      </a>
+    );
+  };
+
+  const status = (s: string) =>
+    s === "paid" ? (
+      <span className="badge badge-approved">approved</span>
+    ) : s === "pending" ? (
+      <span className="badge badge-pending">pending</span>
+    ) : (
+      <span className="badge badge-rejected">{s === "cancelled" ? "rejected" : s}</span>
+    );
+
+  return (
+    <section className="space-y-8">
+      <div className="card p-5">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <h2 className="text-lg font-bold text-[#16331f]">🧾 Receipts — one payment, every account that filed it</h2>
+            <p className="mt-1 max-w-3xl text-sm text-[#5c7863]">
+              The reference number is optional, so the picture is the proof. Each receipt is fingerprinted when it
+              is uploaded; the same image filed twice groups below with the names, accounts and amounts side by
+              side, so you can reject the copy.
+            </p>
+          </div>
+          {unscanned.length > 0 && (
+            <button
+              type="button"
+              onClick={() => void scan()}
+              disabled={scanning}
+              className="rounded-xl border border-[#d9e6d3] bg-white px-4 py-2.5 text-sm font-bold text-[#15803d] transition hover:border-[#16a34a] disabled:opacity-50"
+            >
+              {scanning
+                ? `Scanning ${progress?.done ?? 0}/${progress?.total ?? 0}…`
+                : `🔍 Fingerprint ${unscanned.length} receipt${unscanned.length === 1 ? "" : "s"}`}
+            </button>
+          )}
+        </div>
+
+        {flash && (
+          <div
+            className={`mt-3 rounded-xl px-4 py-3 text-sm ${
+              flash.ok ? "bg-[#dcfce7] text-[#166534]" : "bg-[#fef9c3] text-[#92400e]"
+            }`}
+          >
+            {flash.ok ? "✅ " : "⚠️ "}
+            {flash.text}
+          </div>
+        )}
+
+        <div className="mt-4 flex flex-wrap gap-2 text-sm">
+          <span className="rounded-xl bg-[#f6faf4] px-3 py-2 font-semibold text-[#3d5c44]">
+            {rows.length} manual receipt{rows.length === 1 ? "" : "s"}
+          </span>
+          <span
+            className={
+              groups.length
+                ? "rounded-xl bg-[#fee2e2] px-3 py-2 font-bold text-[#991b1b]"
+                : "rounded-xl bg-[#dcfce7] px-3 py-2 font-semibold text-[#166534]"
+            }
+          >
+            {groups.length
+              ? `⚠️ ${groups.length} receipt${groups.length === 1 ? "" : "s"} used more than once`
+              : "✓ No reused receipt found"}
+          </span>
+          {unscanned.length > 0 && (
+            <span className="rounded-xl bg-[#fef9c3] px-3 py-2 font-semibold text-[#92400e]">
+              {unscanned.length} not fingerprinted yet
+            </span>
+          )}
+        </div>
+      </div>
+
+      {groups.map((g) => (
+        <div key={g.key} className="card border-2 border-[#fecaca] p-5">
+          <div className="mb-3 flex flex-wrap items-center gap-2">
+            <span className="rounded-full bg-[#fee2e2] px-3 py-1 text-xs font-black uppercase tracking-wide text-[#991b1b]">
+              ⚠️ same receipt · {g.rows.length} orders
+            </span>
+            <span className="text-xs text-[#5c7863]">
+              {g.reason === "reference" ? "same reference number" : "the pictures match"}
+            </span>
+          </div>
+          <div className="grid gap-3 md:grid-cols-2">
+            {g.rows.map((r) => (
+              <div key={r.id} className="flex gap-3 rounded-2xl border border-[#fecaca] bg-white p-3">
+                {thumb(r)}
+                <div className="min-w-0 text-sm">
+                  <div className="font-black text-[#16331f]">
+                    {r.payer_name || r.profile?.full_name || "—"}
+                  </div>
+                  <div className="truncate text-xs text-[#5c7863]">
+                    {r.profile?.email ?? r.user_id.slice(0, 8)}
+                  </div>
+                  <div className="mt-1 text-xs text-[#3d5c44]">
+                    {peso(r.amount / 100)} · {PLAN_TEXT[r.plan] ?? r.plan} · {r.track}
+                  </div>
+                  <div className="mt-1 text-xs text-[#5c7863]">{fmtDateTime(r.created_at)}</div>
+                  <div className="mt-1 flex flex-wrap items-center gap-2">
+                    {status(r.status)}
+                    <span className="font-mono text-[11px] text-[#94a896]">
+                      {r.reference_number || "no reference given"}
+                    </span>
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+          <p className="mt-3 text-xs text-[#991b1b]">
+            Approve one and reject the rest — the same GCash / bank transfer cannot pay for two accounts.
+          </p>
+        </div>
+      ))}
+
+      <div>
+        <h3 className="mb-2 text-sm font-bold text-[#3d5c44]">All receipts ({rows.length})</h3>
+        <div className="card divide-y divide-[#d9e6d3]">
+          {rows.length === 0 && (
+            <div className="p-6 text-sm text-[#5c7863]">
+              No manual payment has a receipt yet. A student who pays by GCash or bank transfer lands here.
+            </div>
+          )}
+          {rows.map((r) => (
+            <div
+              key={r.id}
+              className={`flex flex-wrap items-center gap-3 p-3 text-sm ${flagged.has(r.id) ? "bg-[#fff5f5]" : ""}`}
+            >
+              {thumb(r)}
+              <div className="min-w-0 flex-1">
+                <div className="font-semibold text-[#16331f]">
+                  {r.payer_name || r.profile?.full_name || r.user_id.slice(0, 8)}
+                </div>
+                <div className="text-xs text-[#5c7863]">
+                  {r.profile?.email ?? "—"} · {peso(r.amount / 100)} · {PLAN_TEXT[r.plan] ?? r.plan} ·{" "}
+                  {fmtDateTime(r.created_at)}
+                </div>
+              </div>
+              <span className="w-36 truncate font-mono text-xs text-[#94a896]">
+                {r.reference_number || "—"}
+              </span>
+              {status(r.status)}
+              {flagged.has(r.id) && (
+                <span className="rounded-full bg-[#fee2e2] px-2 py-0.5 text-[10px] font-black uppercase text-[#991b1b]">
+                  reused
+                </span>
+              )}
+            </div>
+          ))}
+        </div>
+      </div>
+    </section>
+  );
+}
 
 /* ============ manual payments: GCash / bank + uploaded receipt ============ */
 

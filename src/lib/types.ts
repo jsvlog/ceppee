@@ -385,6 +385,10 @@ export interface OnlinePayment {
   paid_at: string | null;
   /** Manual (GCash / bank) orders only. */
   provider_ref?: string | null;
+  /** Receipt fingerprints (src/lib/receipt.ts) — the same image filed twice. */
+  proof_sha256?: string | null;
+  proof_phash?: string | null;
+  proof_scanned_at?: string | null;
   reference_number?: string | null;
   proof_path?: string | null;
   payer_name?: string | null;

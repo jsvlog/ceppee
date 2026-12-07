@@ -85,7 +85,7 @@ export default async function SetMockPage({
   }`;
   // A set paper is ONE paper, so the gate is the paper itself — not the track.
   // A ₱299 English pass must not open a Professional Education set mock.
-  const unlocked =
+  const hasPass =
     isAdmin ||
     canAccess(subs, {
       track,
@@ -93,8 +93,11 @@ export default async function SetMockPage({
       subject: s.subject,
       specialization: s.specialization,
     });
+  // Set 1 of every paper is free for anyone signed in — the "first mock free"
+  // teaser. supabase/free-first-set.sql is the same rule in start_set_mock.
+  const freeFirst = !hasPass && s.set_no === 1;
 
-  if (!unlocked) {
+  if (!hasPass && !freeFirst) {
     return (
       <RunnerShell>
         <LockedCard
@@ -103,7 +106,7 @@ export default async function SetMockPage({
             track === "CSE"
               ? "CSE is one ₱499 pass — every category included, until exam day."
               : "A ₱299 pass covers one subject or one majorship; the complete package covers them all — one payment, until exam day."
-          }`}
+          } Set 1 of this paper is free — open it from the campaign map to try a full paper before paying.`}
           backHref={backHref}
           backLabel="Back to the campaign"
           loginHref="/dashboard"
@@ -139,7 +142,7 @@ export default async function SetMockPage({
         track={track}
         level={s.level}
         title={`${isPractice ? "💡" : "⏱️"} ${s.title}`}
-        subtitle={parts.join(" · ")}
+        subtitle={parts.join(" · ") + (freeFirst ? " · 🎁 free preview" : "")}
         description={
           isPractice
             ? `Set ${s.set_no} in practice mode — untimed, with the correct answer and explanation right after every item.`
