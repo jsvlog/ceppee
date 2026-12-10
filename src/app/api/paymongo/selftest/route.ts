@@ -38,7 +38,7 @@ export async function POST(req: NextRequest) {
   const body = new URLSearchParams({
     status: "completed",
     reference_number: reference,
-    amount: "299.00",
+    amount: "230.00",
     currency: "PHP",
     payment_id: `test_${crypto.randomUUID().slice(0, 8)}`,
     payment_type: "gcash",

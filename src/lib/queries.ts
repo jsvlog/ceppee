@@ -140,7 +140,7 @@ export const getBankStats = cache(async (track: Track): Promise<BankStat[]> => {
   }
 });
 
-/** How many items sit in each majorship paper (plans v3: ₱299 buys ONE major). */
+/** How many items sit in each majorship paper (plans v3: ₱230 buys ONE major). */
 export const getBankMajors = cache(
   async (track: Track): Promise<{ level: string; specialization: string; total: number }[]> => {
     try {

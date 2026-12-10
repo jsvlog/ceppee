@@ -54,7 +54,7 @@ export default async function TrackPage({
   const { user, subs, isAdmin } = userCtx;
   const subscribed = isAdmin || hasActiveSub(subs, trackKey);
 
-  // A pass names the division it was bought for (BEED / BSED / a ₱299 paper), so
+  // A pass names the division it was bought for (BEED / BSED / a ₱230 paper), so
   // a student holding one opens on THAT division instead of the first tab.
   const now = Date.now();
   const passLevel =

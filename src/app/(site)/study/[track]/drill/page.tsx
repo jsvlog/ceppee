@@ -50,7 +50,7 @@ export default async function DrillPage({
 
   const subscribed = isAdmin || hasActiveSub(subs, trackKey);
 
-  // A ₱299 pass can name ONE majorship, so the picker lists only the majors this
+  // A ₱230 pass can name ONE majorship, so the picker lists only the majors this
   // student holds. A Math-only pass must not be offered English.
   const allowedMajors = (trackKey === "LET" ? specializationsFor(p.level) : []).filter(
     (m) => isAdmin || canAccess(subs, { track: trackKey, level: p.level, subject: "Specialization", specialization: m })
@@ -62,7 +62,7 @@ export default async function DrillPage({
       .reduce((sum, r) => sum + Number(r.total), 0),
   }));
 
-  // A ₱299 subject pass only covers its own paper, so anything narrower than
+  // A ₱230 subject pass only covers its own paper, so anything narrower than
   // the URL asks for is dropped instead of drawn from a paper nobody bought.
   // The Specialization paper is per-major: it needs a majorship before it can draw.
   const allowedSubjects = p.subjects.filter((k) =>
@@ -108,7 +108,7 @@ export default async function DrillPage({
       <RunnerShell exam={exam}>
         <LockedCard
           title="Drills are for subscribers 🔒"
-          msg={`A pass starts at ₱299 for one subject, or a complete package — one payment, until exam day.`}
+          msg={`A pass starts at ₱230 for one subject, or a complete package — one payment, until exam day.`}
           backHref={backHref}
           backLabel="Back to reviewer"
           loginHref={`/pricing?track=${trackKey}&level=${p.level}`}
@@ -143,7 +143,7 @@ export default async function DrillPage({
       <RunnerShell exam={exam}>
         <LockedCard
           title="That paper is not in your pass 🔒"
-          msg={`Your pass does not cover ${p.subjects.join(", ")}. Unlock a single subject for ₱299 until exam day, or take the complete package.`}
+          msg={`Your pass does not cover ${p.subjects.join(", ")}. Unlock a single subject for ₱230 until exam day, or take the complete package.`}
           backHref={backHref}
           backLabel="Back to reviewer"
           loginHref={`/pricing?track=${trackKey}&level=${p.level}`}

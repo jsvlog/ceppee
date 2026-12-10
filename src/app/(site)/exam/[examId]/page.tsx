@@ -43,7 +43,7 @@ export default async function ExamPage({ params }: { params: Promise<{ examId: s
   const e = exam as Exam;
   const track = e.track as Track;
   const backHref = `/review/${track.toLowerCase()}`;
-  // The pass has to cover EVERY paper this mock draws from: a ₱299 subject pass
+  // The pass has to cover EVERY paper this mock draws from: a ₱230 subject pass
   // opens that subject's mock and nothing else, and a majorship pass opens only
   // its own major's paper.
   const unlocked = isAdmin || canAccessExam(subs, e);
@@ -55,8 +55,8 @@ export default async function ExamPage({ params }: { params: Promise<{ examId: s
           title="This exam is locked 🔒"
           msg={`"${e.title}" needs a pass for the paper it draws. ${
             track === "CSE"
-              ? "CSE is one ₱499 pass — every category included, until exam day."
-              : "A ₱299 pass covers one subject or one majorship; the complete package covers them all — one payment, until exam day."
+              ? "CSE is one ₱400 pass — every category included, until exam day."
+              : "A ₱230 pass covers one subject or one majorship; the complete package covers them all — one payment, until exam day."
           }`}
           backHref={backHref}
           backLabel="Back to reviewer"

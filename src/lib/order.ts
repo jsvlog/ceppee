@@ -82,7 +82,7 @@ export async function resolveOrder(
     }
 
     // "Specialization" is not one paper — English, Filipino, Mathematics... each
-    // is its own majorship, and a ₱299 pass buys exactly one of them.
+    // is its own majorship, and a ₱230 pass buys exactly one of them.
     if (subject === "Specialization") {
       const wanted = String(body.major ?? "").trim();
       if (!wanted) {

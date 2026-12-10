@@ -12,7 +12,7 @@ import type { BankStat, Track } from "@/lib/types";
 export const metadata: Metadata = {
   title: "Pricing — CSE and LET review",
   description:
-    "Pay only for the exam you are taking. CSE and LET are sold separately: CSE is one ₱499 pass for the season; LET goes complete (₱399 BEED / ₱499 BSED) or one subject for ₱299.",
+    "Pay only for the exam you are taking. CSE and LET are sold separately: CSE is one ₱400 pass for the season; LET goes complete (₱300 BEED / ₱450 BSED) or one subject for ₱230.",
   alternates: { canonical: "/pricing" },
 };
 export const dynamic = "force-dynamic";
@@ -105,13 +105,13 @@ export default async function PricingPage({
 
   // subjects / categories, with how much sits in each. "Mock Test" is not a
   // paper anyone sits — it is the campaign's full-paper set — so it is never
-  // sold as a ₱299 category.
+  // sold as a ₱230 category.
   const subjectTotals = new Map<string, number>();
   for (const row of bank[track]) {
     if (!row.subject || row.subject === "Mock Test") continue;
     subjectTotals.set(row.subject, (subjectTotals.get(row.subject) ?? 0) + row.total);
   }
-  // "Specialization" is not one paper: each majorship is its own ₱299 purchase,
+  // "Specialization" is not one paper: each majorship is its own ₱230 purchase,
   // so English buys English and nothing else. A majorship is only offered at the
   // level that sits it (SPED and ECE are elementary papers), so the bank's own
   // `level` tag is not enough — SNED sets are tagged `both` and would otherwise
@@ -146,7 +146,7 @@ export default async function PricingPage({
 
   const subjects = [...coreSubjects, ...majors];
 
-  /** One ₱299 card; a majorship card names its paper through `major`. */
+  /** One ₱230 card; a majorship card names its paper through `major`. */
   const subjectOption = (s: (typeof subjects)[number]) => ({
     id: "subject" as const,
     price: PLANS.subject.price,
@@ -394,7 +394,7 @@ export default async function PricingPage({
               </div>
             </div>
 
-            {/* ---- one paper: LET only. CSE is a single ₱499 pass, so its
+            {/* ---- one paper: LET only. CSE is a single ₱400 pass, so its
                 categories are never sold on their own. --------------------- */}
             {track === "LET" && coreSubjects.length > 0 && (
               <div className="mt-12">

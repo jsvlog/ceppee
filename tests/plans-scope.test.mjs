@@ -1,9 +1,9 @@
 // tests/plans-scope.test.mjs — pins the Dec 2026 entitlement rules.
 //
 // Two changes the owner settled on:
-//   1. CSE is sold as ONE product (₱499, whole track). The ₱299 per-category
+//   1. CSE is sold as ONE product (₱400, whole track). The ₱230 per-category
 //      pass is gone for CSE; LET keeps it.
-//   2. A ₱299 pass buys exactly ONE paper (a subject, or one majorship) and
+//   2. A ₱230 pass buys exactly ONE paper (a subject, or one majorship) and
 //      that is the only paper it opens in Mocks, Flashcards and Subject Drills.
 //
 // Source-level assertions: the rules live in TS constants, JSX conditions and

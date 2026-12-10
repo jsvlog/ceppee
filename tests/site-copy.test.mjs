@@ -41,8 +41,8 @@ test("hero: lessons come from the reading library, mocks from the bank", () => {
 test("final CTA: 'Ready to start your review?' with two Explore buttons", () => {
   const src = home();
   assert.match(src, /Ready to start your review\?/);
-  assert.match(src, /Explore CSE Review — ₱499/);
-  assert.match(src, /Explore LET Review — from ₱399/);
+  assert.match(src, /Explore CSE Review — ₱\{PLANS\.csec\.price\}/);
+  assert.match(src, /Explore LET Review — from ₱\{PLANS\.beed\.price\}/);
   assert.ok(!src.includes("Ready to pass?"), "old headline should be gone");
 });
 
@@ -61,11 +61,11 @@ test("LET card: 40% bullet removed, two mock-count bullets added", () => {
   assert.match(src, /50 mock exams for Prof Ed and Gen Ed/);
 });
 
-test("LET card: ₱399 and ₱499 both visible, same class", () => {
+test("LET card: BEED and BSED prices both visible, read from PLANS", () => {
   const src = home();
   assert.ok(!src.includes("/ BEED complete · ₱499 BSED"), "old combined label must go");
-  assert.match(src, /₱399[\s\S]{0,120}BEED complete/);
-  assert.match(src, /₱499[\s\S]{0,120}BSED complete/);
+  assert.match(src, /₱\{PLANS\.beed\.price\}[\s\S]{0,120}BEED complete/);
+  assert.match(src, /₱\{PLANS\.bsed\.price\}[\s\S]{0,120}BSED complete/);
 });
 
 test("nav: LET Review before CSE Review, and 'Reading Materials' not 'Read'", () => {

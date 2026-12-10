@@ -386,7 +386,7 @@ export default function AppSidebar({
                 <Link
                   prefetch={false}
                   href="/pricing"
-                  title="Unlock Full Pass — from ₱299"
+                  title="Unlock Full Pass — from ₱230"
                   className="flex h-10 w-11 items-center justify-center rounded-2xl border border-[#eab308] bg-[#fffbeb] text-base shadow-sm transition hover:border-[#16a34a]"
                 >
                   ✨
@@ -464,7 +464,7 @@ export default function AppSidebar({
                 <span>✨</span>
                 <span>Unlock Full Pass</span>
               </span>
-              <span>from ₱299 →</span>
+              <span>from ₱230 →</span>
             </Link>
           )}
 

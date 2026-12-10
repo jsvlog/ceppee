@@ -12,7 +12,7 @@ export interface PlanOption {
   label: string;
   blurb: string;
   badge?: string;
-  /** The subject this option unlocks (the ₱299 plan). */
+  /** The subject this option unlocks (the ₱230 plan). */
   subject?: string;
   /** The majorship this option unlocks when the subject is Specialization. */
   major?: string;

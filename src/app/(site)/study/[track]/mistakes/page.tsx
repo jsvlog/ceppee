@@ -44,7 +44,7 @@ export default async function MistakesPage({
       <RunnerShell exam={exam}>
         <LockedCard
           title="Retry My Mistakes is for subscribers 🔒"
-          msg={`A pass starts at ₱299 for one subject, or a complete package — one payment, until exam day.`}
+          msg={`A pass starts at ₱230 for one subject, or a complete package — one payment, until exam day.`}
           backHref={backHref}
           backLabel="Back to reviewer"
           loginHref={`/pricing?track=${trackKey}`}

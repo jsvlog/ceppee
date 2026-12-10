@@ -40,11 +40,11 @@ export function canAccess(subs: Subscription[], target: AccessTarget): boolean {
 
 /**
  * A timed mock / exam row holds one or more papers. It opens only when EVERY
- * paper it draws from is owned — a ₱299 Gen Ed pass must not sit a mixed
+ * paper it draws from is owned — a ₱230 Gen Ed pass must not sit a mixed
  * Gen Ed + Prof Ed paper, and an English pass must not sit the Gen Ed mock.
  *
  * A row with no `subjects` draws from the whole track, so it needs track-level
- * access (only the ₱499 CSE pass and the LET level passes offer that).
+ * access (only the ₱400 CSE pass and the LET level passes offer that).
  * Free samplers are open to everyone, signed in or not.
  */
 export function canAccessExam(

@@ -23,12 +23,12 @@ export type PlanTrack = "CSE" | "LET";
 /**
  * The four products, priced here and nowhere else.
  *
- *   subject  P299  ONE LET subject / majorship, until the exam date
- *   beed     P399  every elementary LET paper, until the exam date
- *   bsed     P499  every secondary LET paper, until the exam date
- *   csec     P499  every CSE paper, until the exam date
+ *   subject  P230  ONE LET subject / majorship, until the exam date
+ *   beed     P300  every elementary LET paper, until the exam date
+ *   bsed     P450  every secondary LET paper, until the exam date
+ *   csec     P400  every CSE paper, until the exam date
  *
- * CSE is sold as ONE product only (csec, ₱499, whole track). The ₱299
+ * CSE is sold as ONE product only (csec, ₱400, whole track). The ₱230
  * per-category pass was withdrawn for CSE in Dec 2026 — `subject` no longer
  * lists CSE in `tracks`, so resolveOrder() refuses it even if a crafted request
  * asks. LET keeps the per-paper pass.
@@ -40,7 +40,7 @@ export interface Plan {
   id: PlanId;
   /** Pesos, for display. */
   price: number;
-  /** Centavos, what PayMongo is told. 299 pesos = 29900. */
+  /** Centavos, what PayMongo is told. 230 pesos = 23000. */
   amount: number;
   scope: PlanScope;
   /** Which tracks this plan may be sold for. */
@@ -58,8 +58,8 @@ export interface Plan {
 export const PLANS: Record<PlanId, Plan> = {
   beed: {
     id: "beed",
-    price: 399,
-    amount: 39900,
+    price: 300,
+    amount: 30000,
     scope: "level",
     tracks: ["LET"],
     level: "elementary",
@@ -69,8 +69,8 @@ export const PLANS: Record<PlanId, Plan> = {
   },
   bsed: {
     id: "bsed",
-    price: 499,
-    amount: 49900,
+    price: 450,
+    amount: 45000,
     scope: "level",
     tracks: ["LET"],
     level: "secondary",
@@ -80,8 +80,8 @@ export const PLANS: Record<PlanId, Plan> = {
   },
   csec: {
     id: "csec",
-    price: 499,
-    amount: 49900,
+    price: 400,
+    amount: 40000,
     scope: "track",
     tracks: ["CSE"],
     term: "season",
@@ -90,8 +90,8 @@ export const PLANS: Record<PlanId, Plan> = {
   },
   subject: {
     id: "subject",
-    price: 299,
-    amount: 29900,
+    price: 230,
+    amount: 23000,
     scope: "subject",
     // LET only. CSE has a single product (csec), so a CSE category pass cannot
     // be created any more; legacy CSE subject rows still grant what they did.
@@ -136,7 +136,7 @@ export interface CheckoutArgs {
   email?: string | null;
   origin: string;
   examDateLabel?: string | null;
-  /** The subject / CSE category for the P299 plan. */
+  /** The subject / CSE category for the P230 plan. */
   subject?: string | null;
 }
 

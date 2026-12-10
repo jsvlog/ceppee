@@ -113,7 +113,7 @@ export default function TrackGameHub(props: TrackGameHubProps) {
     [subs, trackKey]
   );
 
-  // Open on a paper that holds items AND is in this pass: a ₱299 majorship
+  // Open on a paper that holds items AND is in this pass: a ₱230 majorship
   // student should land on their own campaign, not on a locked Gen Ed map.
   const [activeSubject, setActiveSubject] = useState<string>(() => {
     const list = subjectsFor(trackKey, initialLevel);
@@ -134,7 +134,7 @@ export default function TrackGameHub(props: TrackGameHubProps) {
     }
   }, [isLET, levelKey, initialMajor, majorOptions, major]);
 
-  // A ₱299 majorship pass names exactly ONE major, so the hub can open that
+  // A ₱230 majorship pass names exactly ONE major, so the hub can open that
   // paper by itself — otherwise a majorship student lands on a Gen Ed map they
   // have to unlock. Only fires when exactly one major is owned: a BEED / BSED
   // pass owns none or all of them, and a cleared picker must stay cleared.
@@ -220,7 +220,7 @@ export default function TrackGameHub(props: TrackGameHubProps) {
   );
 
   // The map is drawn for ONE paper, so its lock state is that paper's — not the
-  // track's. A ₱299 English pass must see Gen Ed / Prof Ed campaigns locked
+  // track's. A ₱230 English pass must see Gen Ed / Prof Ed campaigns locked
   // instead of clicking into a paper the database will refuse to serve.
   const campaignUnlocked = useMemo(() => {
     if (isAdmin || isCSE) return subscribed;
@@ -322,7 +322,7 @@ export default function TrackGameHub(props: TrackGameHubProps) {
               <p className="mt-1 max-w-2xl text-sm text-white/90">
                 {subscribed
                   ? "Clear a set at the passing mark to light up the next node, earn stars, and keep your streak alive."
-                  : "The free sampler is open. Plans are ₱299 for a single subject, or a complete package — one payment, until exam day."}
+                  : "The free sampler is open. Plans are ₱230 for a single subject, or a complete package — one payment, until exam day."}
               </p>
             </div>
 
@@ -753,7 +753,7 @@ export default function TrackGameHub(props: TrackGameHubProps) {
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 {mocks.map((e) => {
                   // Opens only when the pass covers every paper the mock draws
-                  // from — a ₱299 subject pass opens that paper's mock alone.
+                  // from — a ₱230 subject pass opens that paper's mock alone.
                   const locked = !isAdmin && !canAccessExam(subs, e);
                   return (
                     <Link
@@ -875,7 +875,7 @@ export default function TrackGameHub(props: TrackGameHubProps) {
                       }`}
                       className="btn-arcade-surface w-full py-2.5 text-xs"
                     >
-                      🔒 Unlock {s.key === "Specialization" && major ? major : "this subject"} · ₱299
+                      🔒 Unlock {s.key === "Specialization" && major ? major : "this subject"} · ₱230
                     </Link>
                   ) : (
                     <div className="grid grid-cols-2 gap-2">
@@ -954,7 +954,7 @@ export default function TrackGameHub(props: TrackGameHubProps) {
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 {mocks.map((e) => {
                   // Opens only when the pass covers every paper the mock draws
-                  // from — a ₱299 subject pass opens that paper's mock alone.
+                  // from — a ₱230 subject pass opens that paper's mock alone.
                   const locked = !isAdmin && !canAccessExam(subs, e);
                   return (
                     <Link

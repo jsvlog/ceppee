@@ -11,7 +11,7 @@ export interface ManualPlan {
   id: PlanId;
   price: number;
   label: string;
-  /** The paper this option unlocks (the ₱299 plans). */
+  /** The paper this option unlocks (the ₱230 plans). */
   subject?: string;
   major?: string;
 }

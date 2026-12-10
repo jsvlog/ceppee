@@ -84,7 +84,7 @@ export default async function SetMockPage({
     s.specialization ? `&major=${encodeURIComponent(s.specialization)}` : ""
   }`;
   // A set paper is ONE paper, so the gate is the paper itself — not the track.
-  // A ₱299 English pass must not open a Professional Education set mock.
+  // A ₱230 English pass must not open a Professional Education set mock.
   const hasPass =
     isAdmin ||
     canAccess(subs, {
@@ -104,8 +104,8 @@ export default async function SetMockPage({
           title="This paper is locked 🔒"
           msg={`"${s.title}" is not in your pass. ${
             track === "CSE"
-              ? "CSE is one ₱499 pass — every category included, until exam day."
-              : "A ₱299 pass covers one subject or one majorship; the complete package covers them all — one payment, until exam day."
+              ? "CSE is one ₱400 pass — every category included, until exam day."
+              : "A ₱230 pass covers one subject or one majorship; the complete package covers them all — one payment, until exam day."
           } Set 1 of this paper is free — open it from the campaign map to try a full paper before paying.`}
           backHref={backHref}
           backLabel="Back to the campaign"

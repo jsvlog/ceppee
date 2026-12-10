@@ -65,7 +65,7 @@ const faqs = [
   },
   {
     q: "How much is it and how long is my access?",
-    a: "LET has two ways: ₱299 for a single subject (or one majorship), or the complete package — ₱399 for BEED, ₱499 for BSED. CSE is one ₱499 pass that already covers every category. Every plan is one payment for the whole season: access runs right up to your exam date, so there is nothing to renew.",
+    a: `LET has two ways: ₱${PLANS.subject.price} for a single subject (or one majorship), or the complete package — ₱${PLANS.beed.price} for BEED, ₱${PLANS.bsed.price} for BSED. CSE is one ₱${PLANS.csec.price} pass that already covers every category. Every plan is one payment for the whole season: access runs right up to your exam date, so there is nothing to renew.`,
   },
   {
     q: "Are the CSE and LET subscriptions separate?",
@@ -177,8 +177,8 @@ export default async function HomePage() {
                 <li className="flex items-start gap-2"><span className="text-[#16a34a]">●</span> Free preview lesson + sample drill</li>
               </ul>
               <div className="mb-6 flex items-baseline gap-2">
-                <span className="text-3xl font-black text-[#16331f]">₱499</span>
-                <span className="text-sm text-[#5c7863]">/ complete, until exam day</span>
+                <span className="text-3xl font-black text-[#16331f]">₱{PLANS.csec.price}</span>
+                                <span className="text-sm text-[#5c7863]">/ complete, until exam day</span>
               </div>
               <Link
                 href="/review/cse"
@@ -210,10 +210,10 @@ export default async function HomePage() {
               </ul>
               <div className="mb-6 flex flex-wrap items-baseline gap-x-6 gap-y-1">
                 <span className="text-3xl font-black text-[#16331f]">
-                  ₱399 <span className="text-sm font-bold text-[#5c7863]">BEED complete</span>
+                  ₱{PLANS.beed.price} <span className="text-sm font-bold text-[#5c7863]">BEED complete</span>
                 </span>
                 <span className="text-3xl font-black text-[#16331f]">
-                  ₱499 <span className="text-sm font-bold text-[#5c7863]">BSED complete</span>
+                  ₱{PLANS.bsed.price} <span className="text-sm font-bold text-[#5c7863]">BSED complete</span>
                 </span>
               </div>
               <Link
@@ -324,15 +324,15 @@ export default async function HomePage() {
               Ready to start your review?
             </h2>
             <p className="relative mx-auto mb-8 max-w-xl text-white/90">
-              Join Teacher Ceppee's reviewees. Pay for the exam you are taking — from ₱299,
+              Join Teacher Ceppee's reviewees. Pay for the exam you are taking — from ₱{PLANS.subject.price},
               and one payment carries you to exam day.
             </p>
             <div className="relative flex flex-col items-center justify-center gap-3 sm:flex-row">
               <Link href="/review/cse" className={ctaWhite}>
-                Explore CSE Review — ₱499
+                Explore CSE Review — ₱{PLANS.csec.price}
               </Link>
               <Link href="/review/let" className={ctaWhite}>
-                Explore LET Review — from ₱399
+                Explore LET Review — from ₱{PLANS.beed.price}
               </Link>
             </div>
           </div>
